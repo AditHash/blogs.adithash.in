@@ -4,6 +4,7 @@ from datetime import datetime
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
+    Computed,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
@@ -14,7 +15,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 # Lowercase words joined by single hyphens.
@@ -77,6 +78,8 @@ class Post(Base):
             "id",
             postgresql_where=text("live_revision_id IS NOT NULL"),
         ),
+        # At most one post can be featured.
+        Index("ix_posts_featured", "featured", unique=True, postgresql_where=text("featured")),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
@@ -87,6 +90,7 @@ class Post(Base):
     live_revision_id: Mapped[uuid.UUID | None]
     first_published_at: Mapped[datetime | None]
     archived_at: Mapped[datetime | None]
+    featured: Mapped[bool] = mapped_column(server_default=text("false"), default=False)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
@@ -101,6 +105,7 @@ class Revision(Base):
         # The target of the posts.live_revision_id foreign key.
         UniqueConstraint("id", "post_id"),
         CheckConstraint("number > 0", name="number_positive"),
+        Index("ix_revisions_search_vector", "search_vector", postgresql_using="gin"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
@@ -109,8 +114,21 @@ class Revision(Base):
     title: Mapped[str]
     description: Mapped[str]
     body_markdown: Mapped[str]
+    cover_media_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("media.id"))
+    cover_alt: Mapped[str] = mapped_column(server_default="", default="")
     # The draft version this was copied from.
     draft_version: Mapped[int]
+    # Maintained by PostgreSQL. The body is cut because a search entry has a size limit.
+    search_vector: Mapped[str] = mapped_column(
+        TSVECTOR,
+        Computed(
+            "setweight(to_tsvector('english'::regconfig, title), 'A') || "
+            "setweight(to_tsvector('english'::regconfig, description), 'B') || "
+            "to_tsvector('english'::regconfig, left(body_markdown, 200000))",
+            persisted=True,
+        ),
+        deferred=True,
+    )
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
@@ -143,9 +161,85 @@ class Draft(Base):
     description: Mapped[str]
     body_markdown: Mapped[str]
     tags: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    cover_media_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("media.id"))
+    cover_alt: Mapped[str] = mapped_column(server_default="", default="")
     # Goes up by one on every save, so an outdated tab can be detected.
     version: Mapped[int]
     saved_at: Mapped[datetime] = mapped_column(server_default=func.now(), index=True)
+
+
+class Media(Base):
+    """An uploaded image. The files are in storage, and only their details are here."""
+
+    __tablename__ = "media"
+    __table_args__ = (
+        CheckConstraint("status IN ('pending', 'ready', 'failed')", name="known_status"),
+        CheckConstraint(
+            "status <> 'ready' OR (coalesce(width, 0) > 0 AND coalesce(height, 0) > 0)",
+            name="ready_has_dimensions",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    author_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("authors.id"), index=True)
+    status: Mapped[str]
+    # Whether the original upload may still be in storage.
+    staged: Mapped[bool]
+    width: Mapped[int | None]
+    height: Mapped[int | None]
+    # {size: {"key", "content_type"}}
+    variants: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'"), default=dict)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now(), index=True)
+
+
+class DraftMedia(Base):
+    """Images used by a draft, so they are not cleaned up."""
+
+    __tablename__ = "draft_media"
+
+    post_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("posts.id"), primary_key=True)
+    media_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("media.id"), primary_key=True, index=True
+    )
+
+
+class RevisionMedia(Base):
+    """Images used by a published version. An image is public while such a version is live."""
+
+    __tablename__ = "revision_media"
+
+    revision_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("revisions.id"), primary_key=True)
+    media_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("media.id"), primary_key=True, index=True
+    )
+
+
+class CacheRefresh(Base):
+    """A request to rebuild cached public pages, kept until the website confirms it."""
+
+    __tablename__ = "cache_refreshes"
+    __table_args__ = (
+        Index(
+            "ix_cache_refreshes_waiting",
+            "created_at",
+            postgresql_where=text("completed_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    tags: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    attempts: Mapped[int] = mapped_column(server_default="0", default=0)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    next_attempt_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    completed_at: Mapped[datetime | None]
+
+
+class RateLimit(Base):
+    __tablename__ = "rate_limits"
+
+    key: Mapped[str] = mapped_column(primary_key=True)
+    window_start: Mapped[datetime] = mapped_column(primary_key=True)
+    count: Mapped[int]
 
 
 class LoginAttempt(Base):

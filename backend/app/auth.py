@@ -9,7 +9,7 @@ from typing import Annotated
 
 import httpx2
 from authlib.common.errors import AuthlibBaseError
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Cookie, Depends, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 from sqlalchemy import delete, select
@@ -17,10 +17,12 @@ from sqlalchemy.orm import Session
 
 from app.config import AuthSettings, get_auth_settings
 from app.db import Db
+from app.errors import ApiError
 from app.github import GitHub, get_github
 from app.models import AuditLog, Author, AuthorSession, LoginAttempt
+from app.rate_limit import client_address, enforce
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("app.auth")
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 # The __Host- prefix makes browsers insist on HTTPS and this exact host.
@@ -29,6 +31,7 @@ STATE_COOKIE = "__Host-login-state"
 COOKIE_OPTIONS = {"path": "/", "secure": True, "httponly": True, "samesite": "lax"}
 
 LOGIN_LIFETIME = timedelta(minutes=10)
+LOGINS_PER_WINDOW = 20
 SESSION_LIFETIME = timedelta(days=30)
 SESSION_IDLE_LIMIT = timedelta(days=7)
 # Recording every request would add a database write to each one.
@@ -84,13 +87,13 @@ def require_session(
     """Allow only the signed-in owner. Anything that changes data also needs CSRF proof."""
     session = find_session(db, token, settings.owner_github_id)
     if session is None:
-        raise HTTPException(status_code=401, detail="Sign in required")
+        raise ApiError(401, "sign_in_required", "Sign in required")
 
     if request.method not in ("GET", "HEAD"):
         origin = request.headers.get("origin", "")
         csrf_token = request.headers.get("x-csrf-token", "")
         if origin != settings.public_url or not same(csrf_token, csrf_token_for(token)):
-            raise HTTPException(status_code=403, detail="Request could not be verified")
+            raise ApiError(403, "not_verified", "Request could not be verified")
 
     now = datetime.now(UTC)
     if now - session.last_seen_at > LAST_SEEN_INTERVAL:
@@ -109,7 +112,8 @@ class Me(BaseModel):
 
 
 @router.get("/github")
-def start_login(db: Db, github: GitHubDep) -> RedirectResponse:
+def start_login(request: Request, db: Db, github: GitHubDep) -> RedirectResponse:
+    enforce(db, "login", client_address(request), LOGINS_PER_WINDOW, LOGIN_LIFETIME)
     now = datetime.now(UTC)
     state, code_verifier = secrets.token_urlsafe(32), secrets.token_urlsafe(48)
     db.execute(delete(LoginAttempt).where(LoginAttempt.expires_at < now))

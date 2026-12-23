@@ -10,7 +10,7 @@ from app.models import AuditLog, Author, Draft, Post
 URL = "/api/v1/admin/posts"
 
 ADMIN_ENDPOINTS = [
-    (method.upper(), path.format(post_id=uuid.uuid4(), number=1))
+    (method.upper(), path.format(post_id=uuid.uuid4(), media_id=uuid.uuid4(), number=1, size="wide"))
     for path, methods in app.openapi()["paths"].items()
     if "/admin" in path
     for method in methods
@@ -70,8 +70,8 @@ def test_second_tab_cannot_overwrite_the_first(owner):
 
     stale = save(owner, post, title="Tab two")
     assert stale.status_code == 409
-    assert stale.json()["detail"]["code"] == "stale_draft"
-    assert stale.json()["detail"]["current_version"] == 2
+    assert stale.json()["error"]["code"] == "stale_draft"
+    assert stale.json()["error"]["details"]["current_version"] == 2
     assert owner.get(f"{URL}/{post['id']}").json()["title"] == "Tab one"
 
 
@@ -97,7 +97,7 @@ def test_editing_a_live_post_does_not_change_what_readers_see(owner, client):
 def test_url_is_locked_after_publishing(owner):
     post = create(owner, slug="hello", title="T", description="D", body_markdown="B")
     publish(owner, post)
-    assert save(owner, post, slug="changed").json()["detail"]["code"] == "slug_locked"
+    assert save(owner, post, slug="changed").json()["error"]["code"] == "slug_locked"
     # Sending the same slug back is not a change.
     assert save(owner, post, slug="hello").status_code == 200
 
@@ -106,10 +106,10 @@ def test_two_posts_cannot_share_a_url(owner):
     create(owner, slug="taken")
     other = create(owner, slug="other", title="Mine")
 
-    assert owner.post(URL, json={"slug": "taken"}).json()["detail"]["code"] == "slug_taken"
+    assert owner.post(URL, json={"slug": "taken"}).json()["error"]["code"] == "slug_taken"
     response = save(owner, other, slug="taken", title="Changed")
     assert response.status_code == 409
-    assert response.json()["detail"]["code"] == "slug_taken"
+    assert response.json()["error"]["code"] == "slug_taken"
     assert owner.get(f"{URL}/{other['id']}").json()["title"] == "Mine"
 
 

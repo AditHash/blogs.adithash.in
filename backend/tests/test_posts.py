@@ -54,9 +54,17 @@ def test_published_post_is_readable(client, publish):
         "updated_at": None,
         "reading_minutes": 3,
         "tags": [],
+        "cover": None,
+        "featured": False,
     }
     assert client.get("/api/v1/posts").json()["items"] == [summary]
-    assert client.get("/api/v1/posts/hello").json() == summary | {"body_markdown": "word " * 660}
+    assert client.get("/api/v1/posts/hello").json() == summary | {
+        "body_markdown": "word " * 660,
+        "media": [],
+        "previous": None,
+        "next": None,
+        "related": [],
+    }
 
 
 def test_unpublished_post_looks_like_a_missing_one(client, db, author):
@@ -113,7 +121,7 @@ def test_pages_are_newest_first_without_gaps_or_repeats(client, publish):
 
 
 @pytest.mark.parametrize(
-    "query", ["limit=0", "limit=51", "limit=x", "cursor=nonsense", "cursor=%00", "cursor=", "cursor=%C3%A9", "tag=%00", "tag="]
+    "query", ["limit=0", "limit=51", "limit=x", "cursor=nonsense", "cursor=%00", "cursor=", "cursor=%C3%A9", "tag=%00", "tag=", "q=%00"]
 )
 def test_bad_list_parameters_are_rejected(client, query):
     assert client.get(f"/api/v1/posts?{query}").status_code == 422

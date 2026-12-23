@@ -2,11 +2,13 @@
 
 from concurrent.futures import ThreadPoolExecutor
 
+import httpx2
 import pytest
 from conftest import OWNER_ID, signed_in_client
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.cache import Website, get_website
 from app.config import get_auth_settings
 from app.db import get_db
 from app.main import app
@@ -17,13 +19,16 @@ CLICKS = 5
 
 
 @pytest.fixture
-def owner(engine, auth_settings):
+def owner(engine, auth_settings, website):
     def separate_session():
         with Session(engine) as session:
             yield session
 
     app.dependency_overrides[get_db] = separate_session
     app.dependency_overrides[get_auth_settings] = lambda: auth_settings
+    app.dependency_overrides[get_website] = lambda: Website(
+        auth_settings, httpx2.MockTransport(website)
+    )
     try:
         with Session(engine) as session:
             author = Author(github_id=OWNER_ID, display_name="Owner")

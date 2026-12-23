@@ -81,7 +81,7 @@ def test_incomplete_draft_cannot_be_published(owner, field, value):
     post = create(owner, **{field: value})
     response = owner.post(f"{URL}/{post['id']}/publish", json={"version": 1})
     assert response.status_code == 422
-    assert response.json()["detail"]["missing"] == [field]
+    assert response.json()["error"]["details"]["missing"] == [field]
     assert revisions(owner, post) == []
 
 
@@ -91,7 +91,7 @@ def test_outdated_tab_cannot_publish_or_restore(owner, client, action):
     edit(owner, post, title="Newer")
     response = owner.post(f"{URL}/{post['id']}/{action}", json={"version": post["version"]})
     assert response.status_code == 409
-    assert response.json()["detail"]["code"] == "stale_draft"
+    assert response.json()["error"]["code"] == "stale_draft"
     assert read(client).json()["title"] == "Hello"
 
 
@@ -127,7 +127,7 @@ def test_archived_post_is_hidden_and_recoverable(owner, client):
         owner.post(f"{URL}/{post['id']}/revisions/1/restore", json=body),
     ):
         assert response.status_code == 409
-        assert response.json()["detail"]["code"] == "archived"
+        assert response.json()["error"]["code"] == "archived"
 
     # Recovering a post must not make it public by surprise.
     assert act(owner, post, "unarchive")["status"] == "draft"

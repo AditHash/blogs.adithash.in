@@ -1,18 +1,29 @@
+import json
 import os
 from datetime import UTC, datetime
 
+# Set before the app is imported, so tests can never reach the database in backend/.env.
+os.environ |= {
+    "DATABASE_URL": "postgresql+psycopg://unused.invalid/unused",
+    "ENVIRONMENT": "development",
+}
+
+import httpx2
 import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
+from helpers import upload
 from sqlalchemy import create_engine, make_url
 from sqlalchemy.orm import Session
 
 from app.auth import SESSION_COOKIE, SESSION_LIFETIME, csrf_token_for, hash_token
+from app.cache import Website, get_website
 from app.config import BACKEND_DIR, AuthSettings, get_auth_settings
 from app.db import get_db
 from app.main import app
 from app.models import Author, AuthorSession
+from app.storage import LocalStorage, get_storage
 
 SITE = "https://blog.test"
 OWNER_ID = 42
@@ -69,12 +80,44 @@ def auth_settings():
         github_client_id="client-id",
         github_client_secret="client-secret",
         owner_github_id=OWNER_ID,
+        revalidate_secret="r" * 32,
+        cron_secret="c" * 32,
     )
 
 
+class FakeWebsite:
+    """Stands in for the Next.js refresh endpoint and records what it was asked to drop."""
+
+    def __init__(self):
+        self.online = True
+        self.refreshed = []
+
+    def __call__(self, request):
+        assert request.url == f"{SITE}/api/revalidate"
+        assert request.headers["authorization"] == "Bearer " + "r" * 32
+        if not self.online:
+            return httpx2.Response(503)
+        self.refreshed.append(json.loads(request.content)["tags"])
+        return httpx2.Response(200)
+
+
 @pytest.fixture
-def client(db, auth_settings):
+def website():
+    return FakeWebsite()
+
+
+@pytest.fixture
+def storage(tmp_path):
+    return LocalStorage(tmp_path)
+
+
+@pytest.fixture
+def client(db, auth_settings, website, storage):
     """A signed-out visitor."""
+    app.dependency_overrides[get_website] = lambda: Website(
+        auth_settings, httpx2.MockTransport(website)
+    )
+    app.dependency_overrides[get_storage] = lambda: storage
     app.dependency_overrides[get_db] = lambda: db
     app.dependency_overrides[get_auth_settings] = lambda: auth_settings
     yield TestClient(app, base_url=SITE, follow_redirects=False)
@@ -101,3 +144,10 @@ def signed_in_client(db, author):
 def owner(client, db, author):
     """The signed-in owner, sending valid CSRF headers."""
     return signed_in_client(db, author)
+
+
+@pytest.fixture
+def image(owner):
+    media_id, response = upload(owner)
+    assert response.json() == {"id": media_id, "width": 80, "height": 40}
+    return media_id
