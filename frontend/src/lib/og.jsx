@@ -1,7 +1,9 @@
 import { ImageResponse } from "next/og";
+import { SITE } from "./site";
 
 export const ogSize = { width: 1200, height: 630 };
 
+/** The picture shown when a link is shared and the post has no cover. */
 export function ogImage(title) {
   return new ImageResponse(
     (
@@ -13,15 +15,31 @@ export function ogImage(title) {
           flexDirection: "column",
           justifyContent: "space-between",
           padding: 80,
-          background: "#0a1019",
-          color: "#e7eaf0",
-          borderBottom: "14px solid #69a5fb",
+          background: "#ffffff",
+          color: "#0a0a0a",
         }}
       >
-        <div style={{ display: "flex", fontSize: title.length > 60 ? 60 : 76, lineHeight: 1.15 }}>{title}</div>
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 30, color: "#9aa3b5" }}>
-          <span>Aditya Dey</span>
-          <span>blogs.adithash.in</span>
+        <div
+          style={{
+            display: "flex",
+            fontSize: title.length > 60 ? 60 : 80,
+            lineHeight: 1.1,
+            letterSpacing: "-0.03em",
+          }}
+        >
+          {title.length > 140 ? `${title.slice(0, 139)}…` : title}
+        </div>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            paddingTop: 32,
+            borderTop: "2px solid #0a0a0a",
+            fontSize: 30,
+          }}
+        >
+          <span>{SITE.author}</span>
+          <span>{new URL(SITE.url).host}</span>
         </div>
       </div>
     ),

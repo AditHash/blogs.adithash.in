@@ -1,13 +1,13 @@
-import Link from "next/link";
+import NotFound, { metadata } from "@/components/not-found";
+import SiteShell from "@/components/site-shell";
 
-export const metadata = { title: "Page not found" };
+export { metadata };
 
-export default function NotFound() {
+// Addresses that match no route at all have no layout, so the page brings its own.
+export default function UnknownAddress() {
   return (
-    <>
-      <h1 className="text-4xl">Page not found</h1>
-      <p className="mt-4 text-muted-foreground">This post may have moved, or the link has a typo.</p>
-      <Link href="/" className="mt-8 inline-block text-primary hover:underline">See all posts</Link>
-    </>
+    <SiteShell>
+      <NotFound />
+    </SiteShell>
   );
 }

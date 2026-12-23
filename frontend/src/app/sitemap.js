@@ -1,13 +1,14 @@
-import { getPosts, getTags } from "@/lib/posts";
+import { getAllPosts, getTags } from "@/lib/api";
 import { SITE } from "@/lib/site";
 
-export default function sitemap() {
+export default async function sitemap() {
+  const [posts, tags] = await Promise.all([getAllPosts(), getTags()]);
   return [
     { url: SITE.url },
-    ...getPosts().map((post) => ({
+    ...posts.map((post) => ({
       url: `${SITE.url}/posts/${post.slug}`,
-      lastModified: post.updated ?? post.date,
+      lastModified: post.updated_at ?? post.published_at,
     })),
-    ...getTags().map((tag) => ({ url: `${SITE.url}/tags/${tag.slug}` })),
+    ...tags.map((tag) => ({ url: `${SITE.url}/tags/${encodeURIComponent(tag.slug)}` })),
   ];
 }
