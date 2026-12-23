@@ -4,17 +4,9 @@ import pytest
 from alembic import command
 from sqlalchemy.exc import IntegrityError
 
-from app.models import Author, Post, Revision
+from app.models import Post, Revision
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
-
-
-@pytest.fixture
-def author(db):
-    author = Author(github_id=1, display_name="Test Author")
-    db.add(author)
-    db.flush()
-    return author
 
 
 def add_post(db, author, slug):

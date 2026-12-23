@@ -7,6 +7,7 @@ from sqlalchemy import create_engine, make_url
 from sqlalchemy.orm import Session
 
 from app.config import BACKEND_DIR
+from app.models import Author
 
 
 @pytest.fixture(scope="session")
@@ -42,3 +43,11 @@ def db(engine):
         with Session(connection, join_transaction_mode="create_savepoint") as session:
             yield session
         transaction.rollback()
+
+
+@pytest.fixture
+def author(db):
+    author = Author(github_id=1, display_name="Test Author")
+    db.add(author)
+    db.flush()
+    return author

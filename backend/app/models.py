@@ -16,6 +16,9 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+# Lowercase words joined by single hyphens.
+SLUG_PATTERN = "^[a-z0-9]+(-[a-z0-9]+)*$"
+
 
 class Base(DeclarativeBase):
     # Predictable constraint names, so later migrations can refer to them.
@@ -54,7 +57,7 @@ class Post(Base):
             name="fk_posts_live_revision",
             use_alter=True,
         ),
-        CheckConstraint("slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'", name="slug_format"),
+        CheckConstraint(f"slug ~ '{SLUG_PATTERN}'", name="slug_format"),
         CheckConstraint(
             "live_revision_id IS NULL OR first_published_at IS NOT NULL",
             name="live_has_publication_date",
