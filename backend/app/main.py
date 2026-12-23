@@ -1,6 +1,6 @@
 from fastapi import APIRouter, FastAPI, Request
 
-from app import auth, posts
+from app import admin_posts, auth, posts
 
 app = FastAPI(title="blogs.adithash.in API")
 
@@ -15,6 +15,7 @@ def health() -> dict[str, str]:
 
 api.include_router(posts.router)
 api.include_router(auth.router)
+api.include_router(admin_posts.router)
 app.include_router(api)
 
 

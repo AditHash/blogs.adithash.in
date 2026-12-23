@@ -14,6 +14,7 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 # Lowercase words joined by single hyphens.
@@ -63,6 +64,10 @@ class Post(Base):
             name="live_has_publication_date",
         ),
         CheckConstraint(
+            "first_published_at IS NULL OR slug IS NOT NULL",
+            name="published_has_slug",
+        ),
+        CheckConstraint(
             "live_revision_id IS NULL OR archived_at IS NULL",
             name="archived_is_not_live",
         ),
@@ -76,7 +81,8 @@ class Post(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
     author_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("authors.id"), index=True)
-    slug: Mapped[str] = mapped_column(unique=True)
+    # A new draft may not have a URL yet. It is fixed once the post has been published.
+    slug: Mapped[str | None] = mapped_column(unique=True)
     # Null means readers cannot see the post.
     live_revision_id: Mapped[uuid.UUID | None]
     first_published_at: Mapped[datetime | None]
@@ -101,7 +107,25 @@ class Revision(Base):
     title: Mapped[str]
     description: Mapped[str]
     body_markdown: Mapped[str]
+    # The draft version this was copied from.
+    draft_version: Mapped[int]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Draft(Base):
+    """The private, editable copy of a post. Every post has exactly one."""
+
+    __tablename__ = "drafts"
+    __table_args__ = (CheckConstraint("version > 0", name="version_positive"),)
+
+    post_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("posts.id"), primary_key=True)
+    title: Mapped[str]
+    description: Mapped[str]
+    body_markdown: Mapped[str]
+    tags: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    # Goes up by one on every save, so an outdated tab can be detected.
+    version: Mapped[int]
+    saved_at: Mapped[datetime] = mapped_column(server_default=func.now(), index=True)
 
 
 class LoginAttempt(Base):

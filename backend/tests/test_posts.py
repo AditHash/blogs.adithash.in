@@ -1,21 +1,11 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from fastapi.testclient import TestClient
 
-from app.db import get_db
-from app.main import app
 from app.models import Post, Revision
 from scripts.seed_sample import seed
 
 DAY_ONE = datetime(2026, 1, 1, tzinfo=UTC)
-
-
-@pytest.fixture
-def client(db):
-    app.dependency_overrides[get_db] = lambda: db
-    yield TestClient(app)
-    app.dependency_overrides.clear()
 
 
 @pytest.fixture
@@ -33,7 +23,8 @@ def publish(db, author):
 
 
 def add_revision(db, post, number, created_at=DAY_ONE, live=True, **content):
-    fields = {"title": "Title", "description": "Summary", "body_markdown": "Body"} | content
+    fields = {"title": "Title", "description": "Summary", "body_markdown": "Body", "draft_version": number}
+    fields |= content
     revision = Revision(post_id=post.id, number=number, created_at=created_at, **fields)
     db.add(revision)
     db.flush()

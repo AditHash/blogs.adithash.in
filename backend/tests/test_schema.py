@@ -18,7 +18,12 @@ def add_post(db, author, slug):
 
 def add_revision(db, post, number=1):
     revision = Revision(
-        post_id=post.id, number=number, title="Title", description="Summary", body_markdown="Body"
+        post_id=post.id,
+        number=number,
+        title="Title",
+        description="Summary",
+        body_markdown="Body",
+        draft_version=1,
     )
     db.add(revision)
     db.flush()
@@ -78,5 +83,10 @@ def test_malformed_slugs_are_rejected(db, author, slug):
 def test_revision_numbers_are_unique_per_post(db, author):
     post = add_post(db, author, "first-post")
     add_revision(db, post)
-    db.add(Revision(post_id=post.id, number=1, title="T", description="D", body_markdown="B"))
-    assert_rejected(db, "uq_revisions_post_id_number")
+    with pytest.raises(IntegrityError, match="uq_revisions_post_id_number"):
+        add_revision(db, post)
+
+
+def test_published_post_needs_a_slug(db, author):
+    db.add(Post(author_id=author.id, first_published_at=NOW))
+    assert_rejected(db, "ck_posts_published_has_slug")

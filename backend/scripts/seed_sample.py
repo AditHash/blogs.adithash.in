@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.config import BACKEND_DIR
 from app.db import get_engine
-from app.models import Author, Post, Revision
+from app.models import Author, Draft, Post, Revision
 
 SLUG = "sample-post"
 GUIDE = BACKEND_DIR.parent / "frontend/content/posts/formatting-guide.md"
@@ -35,14 +35,13 @@ def seed(db: Session) -> bool:
     db.flush()
 
     _, _frontmatter, body = GUIDE.read_text(encoding="utf-8").split("---\n", 2)
-    revision = Revision(
-        post_id=post.id,
-        number=1,
-        title="Sample post",
-        description="A development post that comes from the database.",
-        body_markdown=body.strip(),
-    )
-    db.add(revision)
+    content = {
+        "title": "Sample post",
+        "description": "A development post that comes from the database.",
+        "body_markdown": body.strip(),
+    }
+    revision = Revision(post_id=post.id, number=1, draft_version=1, **content)
+    db.add_all([revision, Draft(post_id=post.id, version=1, tags=[], **content)])
     db.flush()
 
     post.live_revision_id = revision.id

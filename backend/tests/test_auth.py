@@ -4,12 +4,9 @@ from urllib.parse import parse_qs, urlsplit
 import httpx2
 import pytest
 from authlib.oauth2.rfc7636 import create_s256_code_challenge
-from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app.auth import SESSION_COOKIE, STATE_COOKIE, hash_token
-from app.config import AuthSettings, get_auth_settings
-from app.db import get_db
 from app.github import GitHub, get_github
 from app.main import app
 from app.models import AuditLog, Author, AuthorSession, LoginAttempt
@@ -40,19 +37,11 @@ def github():
 
 
 @pytest.fixture
-def client(db, github):
-    settings = AuthSettings(
-        _env_file=None,
-        public_url=SITE,
-        github_client_id="client-id",
-        github_client_secret="client-secret",
-        owner_github_id=OWNER_ID,
+def client(client, auth_settings, github):
+    app.dependency_overrides[get_github] = lambda: GitHub(
+        auth_settings, httpx2.MockTransport(github)
     )
-    app.dependency_overrides[get_db] = lambda: db
-    app.dependency_overrides[get_auth_settings] = lambda: settings
-    app.dependency_overrides[get_github] = lambda: GitHub(settings, httpx2.MockTransport(github))
-    yield TestClient(app, base_url=SITE, follow_redirects=False)
-    app.dependency_overrides.clear()
+    return client
 
 
 def start(client):
