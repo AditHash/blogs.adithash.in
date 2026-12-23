@@ -5,9 +5,9 @@ from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -15,6 +15,7 @@ from app.auth import CurrentSession, SettingsDep, require_session
 from app.db import Db
 from app.models import SLUG_PATTERN, AuditLog, Draft, Post, Revision
 from app.posts import UtcDatetime
+from app.tags import attach_tags, tag_slug, tags_for
 
 # The router checks the session, so a new endpoint here cannot forget to.
 router = APIRouter(
@@ -32,11 +33,17 @@ def reject_null_characters(value: str) -> str:
 
 
 def remove_repeated_tags(tags: list[str]) -> list[str]:
-    """Keep the first spelling, so "Python" and "python" are one tag."""
+    """Keep the first spelling of tags that would share a URL, like "Python" and "python"."""
     unique: dict[str, str] = {}
     for tag in tags:
-        unique.setdefault(tag.casefold(), tag)
+        unique.setdefault(tag_slug(tag), tag)
     return list(unique.values())
+
+
+def require_letter_or_digit(tag: str) -> str:
+    if not tag_slug(tag):
+        raise ValueError("A tag needs at least one letter or digit")
+    return tag
 
 
 def text_field(**limits) -> type[str]:
@@ -46,7 +53,9 @@ def text_field(**limits) -> type[str]:
 Title = text_field(max_length=200, strip_whitespace=True)
 Description = text_field(max_length=500, strip_whitespace=True)
 Body = text_field(max_length=500_000)
-Tag = text_field(min_length=1, max_length=50, strip_whitespace=True)
+Tag = Annotated[
+    text_field(max_length=50, strip_whitespace=True), AfterValidator(require_letter_or_digit)
+]
 Tags = Annotated[list[Tag], Field(max_length=10), AfterValidator(remove_repeated_tags)]
 Slug = Annotated[str, StringConstraints(max_length=100, pattern=SLUG_PATTERN)]
 
@@ -63,11 +72,15 @@ class NewPost(BaseModel):
     tags: Tags = []
 
 
-class PostChanges(NewPost):
-    """Only the fields that are sent get changed."""
+class DraftVersion(BaseModel):
+    model_config = ConfigDict(extra="forbid")
 
     # The version the editor started from.
     version: int
+
+
+class PostChanges(NewPost, DraftVersion):
+    """Only the fields that are sent get changed."""
 
 
 class Status(StrEnum):
@@ -98,6 +111,13 @@ class AdminPost(AdminPostSummary):
 class AdminPostPage(BaseModel):
     items: list[AdminPostSummary]
     next_offset: int | None
+
+
+class RevisionSummary(BaseModel):
+    number: int
+    title: str
+    published_at: UtcDatetime
+    is_live: bool
 
 
 def conflict(code: str, message: str, **details) -> HTTPException:
@@ -156,6 +176,26 @@ def load_post(
     return post, draft
 
 
+def load_for_change(
+    db: Session, post_id: uuid.UUID, author_id: uuid.UUID, version: int
+) -> tuple[Post, Draft]:
+    """Lock a post, and refuse if the caller has not seen its latest draft."""
+    post, draft = load_post(db, post_id, author_id, lock=True)
+    if post.archived_at:
+        raise conflict("archived", "Unarchive this post first")
+    if version != draft.version:
+        raise conflict(
+            "stale_draft",
+            "This draft was saved somewhere else",
+            current_version=draft.version,
+        )
+    return post, draft
+
+
+def record(db: Session, event: str, post: Post, actor_github_id: int) -> None:
+    db.add(AuditLog(event=event, actor_github_id=actor_github_id, target_id=post.id))
+
+
 def save(db: Session) -> None:
     """Write pending changes, turning a duplicate slug into a clear message."""
     try:
@@ -201,11 +241,7 @@ def create_post(
     save(db)
     draft = Draft(post_id=post.id, version=1, **new.model_dump(exclude={"slug"}))
     db.add(draft)
-    db.add(
-        AuditLog(
-            event="post.created", actor_github_id=settings.owner_github_id, target_id=post.id
-        )
-    )
+    record(db, "post.created", post, settings.owner_github_id)
     db.commit()
     return full_post(db, post, draft, settings.public_url)
 
@@ -227,13 +263,7 @@ def save_draft(
     settings: SettingsDep,
 ) -> AdminPost:
     """Save the draft. Readers keep seeing the live revision until it is published."""
-    post, draft = load_post(db, post_id, session.author_id, lock=True)
-    if changes.version != draft.version:
-        raise conflict(
-            "stale_draft",
-            "This draft was saved somewhere else",
-            current_version=draft.version,
-        )
+    post, draft = load_for_change(db, post_id, session.author_id, changes.version)
 
     fields = changes.model_dump(exclude_unset=True, exclude={"version"})
     if "slug" in fields:
@@ -246,13 +276,161 @@ def save_draft(
 
     now = datetime.now(UTC)
     if now - draft.saved_at > EDIT_LOG_INTERVAL:
-        db.add(
-            AuditLog(
-                event="post.edited", actor_github_id=settings.owner_github_id, target_id=post.id
-            )
-        )
+        record(db, "post.edited", post, settings.owner_github_id)
     draft.version += 1
     draft.saved_at = now
     save(db)
+    db.commit()
+    return full_post(db, post, draft, settings.public_url)
+
+
+@router.post("/{post_id}/publish")
+def publish(
+    post_id: uuid.UUID,
+    request: DraftVersion,
+    db: Db,
+    session: CurrentSession,
+    settings: SettingsDep,
+) -> AdminPost:
+    """Copy the draft into a new revision and show that to readers."""
+    post, draft = load_for_change(db, post_id, session.author_id, request.version)
+    missing = [
+        name
+        for name, value in {
+            "slug": post.slug,
+            "title": draft.title,
+            "description": draft.description,
+            "body_markdown": draft.body_markdown.strip(),
+        }.items()
+        if not value
+    ]
+    if missing:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "not_ready",
+                "message": "Fill in the missing fields before publishing",
+                "missing": missing,
+            },
+        )
+
+    # A repeated click, or publishing again after withdrawing, reuses the same revision.
+    revision = db.scalar(
+        select(Revision).where(
+            Revision.post_id == post.id, Revision.draft_version == draft.version
+        )
+    )
+    if revision is None:
+        latest = db.scalar(select(func.max(Revision.number)).where(Revision.post_id == post.id))
+        revision = Revision(
+            post_id=post.id,
+            number=(latest or 0) + 1,
+            draft_version=draft.version,
+            title=draft.title,
+            description=draft.description,
+            body_markdown=draft.body_markdown,
+        )
+        db.add(revision)
+        db.flush()
+        attach_tags(db, revision, draft.tags)
+
+    if post.live_revision_id != revision.id:
+        post.live_revision_id = revision.id
+        post.first_published_at = post.first_published_at or datetime.now(UTC)
+        record(db, "post.published", post, settings.owner_github_id)
+    db.commit()
+    return full_post(db, post, draft, settings.public_url)
+
+
+@router.post("/{post_id}/unpublish")
+def unpublish(
+    post_id: uuid.UUID, db: Db, session: CurrentSession, settings: SettingsDep
+) -> AdminPost:
+    """Hide a post from readers. The draft and every revision are kept."""
+    post, draft = load_post(db, post_id, session.author_id, lock=True)
+    if post.live_revision_id:
+        post.live_revision_id = None
+        record(db, "post.unpublished", post, settings.owner_github_id)
+    db.commit()
+    return full_post(db, post, draft, settings.public_url)
+
+
+@router.post("/{post_id}/archive")
+def archive(
+    post_id: uuid.UUID, db: Db, session: CurrentSession, settings: SettingsDep
+) -> AdminPost:
+    """Put a post away. This also hides it from readers."""
+    post, draft = load_post(db, post_id, session.author_id, lock=True)
+    if not post.archived_at:
+        post.live_revision_id = None
+        post.archived_at = datetime.now(UTC)
+        record(db, "post.archived", post, settings.owner_github_id)
+    db.commit()
+    return full_post(db, post, draft, settings.public_url)
+
+
+@router.post("/{post_id}/unarchive")
+def unarchive(
+    post_id: uuid.UUID, db: Db, session: CurrentSession, settings: SettingsDep
+) -> AdminPost:
+    """Bring a post back as a private draft. It is never republished automatically."""
+    post, draft = load_post(db, post_id, session.author_id, lock=True)
+    if post.archived_at:
+        post.archived_at = None
+        record(db, "post.unarchived", post, settings.owner_github_id)
+    db.commit()
+    return full_post(db, post, draft, settings.public_url)
+
+
+@router.get("/{post_id}/revisions")
+def list_revisions(
+    post_id: uuid.UUID,
+    db: Db,
+    session: CurrentSession,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> list[RevisionSummary]:
+    """Published versions, newest first."""
+    post, _ = load_post(db, post_id, session.author_id)
+    rows = db.execute(
+        select(Revision.id, Revision.number, Revision.title, Revision.created_at)
+        .where(Revision.post_id == post.id)
+        .order_by(Revision.number.desc())
+        .limit(limit)
+    )
+    return [
+        RevisionSummary(
+            number=row.number,
+            title=row.title,
+            published_at=row.created_at,
+            is_live=row.id == post.live_revision_id,
+        )
+        for row in rows
+    ]
+
+
+@router.post("/{post_id}/revisions/{number}/restore")
+def restore_revision(
+    post_id: uuid.UUID,
+    number: Annotated[int, Path(ge=1, le=2**31 - 1)],
+    request: DraftVersion,
+    db: Db,
+    session: CurrentSession,
+    settings: SettingsDep,
+) -> AdminPost:
+    """Replace the draft with an older version. Readers see no change until it is published."""
+    post, draft = load_for_change(db, post_id, session.author_id, request.version)
+    revision = db.scalar(
+        select(Revision).where(Revision.post_id == post.id, Revision.number == number)
+    )
+    if revision is None:
+        raise HTTPException(status_code=404, detail="Revision not found")
+
+    draft.title = revision.title
+    draft.description = revision.description
+    draft.body_markdown = revision.body_markdown
+    draft.tags = [tag.name for tag in tags_for(db, [revision.id])[revision.id]]
+    draft.version += 1
+    draft.saved_at = datetime.now(UTC)
+    record(db, "post.restored", post, settings.owner_github_id)
     db.commit()
     return full_post(db, post, draft, settings.public_url)

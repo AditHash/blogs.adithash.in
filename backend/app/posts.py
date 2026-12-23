@@ -11,7 +11,8 @@ from pydantic import AfterValidator, BaseModel
 from sqlalchemy import Select, select, tuple_
 
 from app.db import Db
-from app.models import SLUG_PATTERN, Post, Revision
+from app.models import SLUG_PATTERN, Post, Revision, RevisionTag, Tag
+from app.tags import TagLink, tags_for
 
 router = APIRouter(prefix="/posts", tags=["posts"])
 
@@ -28,6 +29,7 @@ class PostSummary(BaseModel):
     # Null until the post is published a second time.
     updated_at: UtcDatetime | None
     reading_minutes: int
+    tags: list[TagLink]
 
 
 class PostDetail(PostSummary):
@@ -44,7 +46,7 @@ def live_posts() -> Select[tuple[Post, Revision]]:
     return select(Post, Revision).join(Revision, Post.live_revision_id == Revision.id)
 
 
-def public_fields(post: Post, revision: Revision) -> dict:
+def public_fields(post: Post, revision: Revision, tags: list[TagLink]) -> dict:
     words = len(revision.body_markdown.split())
     return {
         "slug": post.slug,
@@ -53,6 +55,7 @@ def public_fields(post: Post, revision: Revision) -> dict:
         "published_at": post.first_published_at,
         "updated_at": revision.created_at if revision.number > 1 else None,
         "reading_minutes": max(1, round(words / WORDS_PER_MINUTE)),
+        "tags": tags,
     }
 
 
@@ -74,18 +77,28 @@ def list_posts(
     db: Db,
     cursor: Annotated[str | None, Query(max_length=200)] = None,
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
+    tag: Annotated[str | None, Query(max_length=100, pattern=r"^[^\x00]+$")] = None,
 ) -> PostPage:
-    """Published posts, newest first."""
+    """Published posts, newest first, optionally for one topic."""
     position = tuple_(Post.first_published_at, Post.id)
     query = live_posts().order_by(Post.first_published_at.desc(), Post.id.desc())
     if cursor is not None:
         query = query.where(position < decode_cursor(cursor))
 
+    if tag is not None:
+        query = query.where(
+            Revision.id.in_(select(RevisionTag.revision_id).join(Tag).where(Tag.slug == tag))
+        )
+
     # One extra row tells us whether another page exists.
     rows = db.execute(query.limit(limit + 1)).all()
     page = rows[:limit]
+    tags = tags_for(db, [revision.id for _, revision in page])
     return PostPage(
-        items=[PostSummary(**public_fields(post, revision)) for post, revision in page],
+        items=[
+            PostSummary(**public_fields(post, revision, tags[revision.id]))
+            for post, revision in page
+        ],
         next_cursor=encode_cursor(page[-1][0]) if len(rows) > limit else None,
     )
 
@@ -99,4 +112,7 @@ def get_post(slug: str, db: Db) -> PostDetail:
     if row is None:
         raise HTTPException(status_code=404, detail="Post not found")
     post, revision = row
-    return PostDetail(**public_fields(post, revision), body_markdown=revision.body_markdown)
+    tags = tags_for(db, [revision.id])[revision.id]
+    return PostDetail(
+        **public_fields(post, revision, tags), body_markdown=revision.body_markdown
+    )

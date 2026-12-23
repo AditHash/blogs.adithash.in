@@ -81,9 +81,7 @@ def client(db, auth_settings):
     app.dependency_overrides.clear()
 
 
-@pytest.fixture
-def owner(client, db, author):
-    """The signed-in owner, sending valid CSRF headers."""
+def signed_in_client(db, author):
     token = "test-session-token"
     db.add(
         AuthorSession(
@@ -97,3 +95,9 @@ def owner(client, db, author):
     signed_in.cookies.set(SESSION_COOKIE, token)
     signed_in.headers.update({"Origin": SITE, "X-CSRF-Token": csrf_token_for(token)})
     return signed_in
+
+
+@pytest.fixture
+def owner(client, db, author):
+    """The signed-in owner, sending valid CSRF headers."""
+    return signed_in_client(db, author)

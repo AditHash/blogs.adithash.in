@@ -96,6 +96,8 @@ class Revision(Base):
     __tablename__ = "revisions"
     __table_args__ = (
         UniqueConstraint("post_id", "number"),
+        # Publishing the same draft version twice must not create two revisions.
+        UniqueConstraint("post_id", "draft_version"),
         # The target of the posts.live_revision_id foreign key.
         UniqueConstraint("id", "post_id"),
         CheckConstraint("number > 0", name="number_positive"),
@@ -110,6 +112,24 @@ class Revision(Base):
     # The draft version this was copied from.
     draft_version: Mapped[int]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Tag(Base):
+    __tablename__ = "tags"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    slug: Mapped[str] = mapped_column(unique=True)
+    name: Mapped[str]
+
+
+class RevisionTag(Base):
+    """Tags belong to a revision, so draft tags stay private until published."""
+
+    __tablename__ = "revision_tags"
+
+    revision_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("revisions.id"), primary_key=True)
+    tag_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tags.id"), primary_key=True, index=True)
+    position: Mapped[int]
 
 
 class Draft(Base):

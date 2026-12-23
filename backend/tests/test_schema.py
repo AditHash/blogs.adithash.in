@@ -16,14 +16,14 @@ def add_post(db, author, slug):
     return post
 
 
-def add_revision(db, post, number=1):
+def add_revision(db, post, number=1, draft_version=1):
     revision = Revision(
         post_id=post.id,
         number=number,
         title="Title",
         description="Summary",
         body_markdown="Body",
-        draft_version=1,
+        draft_version=draft_version,
     )
     db.add(revision)
     db.flush()
@@ -84,7 +84,14 @@ def test_revision_numbers_are_unique_per_post(db, author):
     post = add_post(db, author, "first-post")
     add_revision(db, post)
     with pytest.raises(IntegrityError, match="uq_revisions_post_id_number"):
-        add_revision(db, post)
+        add_revision(db, post, draft_version=2)
+
+
+def test_draft_version_is_published_once(db, author):
+    post = add_post(db, author, "first-post")
+    add_revision(db, post)
+    with pytest.raises(IntegrityError, match="uq_revisions_post_id_draft_version"):
+        add_revision(db, post, number=2)
 
 
 def test_published_post_needs_a_slug(db, author):

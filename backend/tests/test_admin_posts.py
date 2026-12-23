@@ -5,12 +5,12 @@ import pytest
 from sqlalchemy import select
 
 from app.main import app
-from app.models import AuditLog, Author, Draft, Post, Revision
+from app.models import AuditLog, Author, Draft, Post
 
 URL = "/api/v1/admin/posts"
 
 ADMIN_ENDPOINTS = [
-    (method.upper(), path.replace("{post_id}", str(uuid.uuid4())))
+    (method.upper(), path.format(post_id=uuid.uuid4(), number=1))
     for path, methods in app.openapi()["paths"].items()
     if "/admin" in path
     for method in methods
@@ -27,23 +27,8 @@ def save(owner, post, **fields):
     return owner.patch(f"{URL}/{post['id']}", json={"version": post["version"]} | fields)
 
 
-def put_live(db, post):
-    """Publish directly in the database, standing in for the publish endpoint."""
-    row = db.get_one(Post, uuid.UUID(post["id"]))
-    draft = db.get_one(Draft, row.id)
-    revision = Revision(
-        post_id=row.id,
-        number=1,
-        title=draft.title,
-        description=draft.description,
-        body_markdown=draft.body_markdown,
-        draft_version=draft.version,
-    )
-    db.add(revision)
-    db.flush()
-    row.live_revision_id = revision.id
-    row.first_published_at = datetime.now(UTC)
-    db.flush()
+def publish(owner, post):
+    return owner.post(f"{URL}/{post['id']}/publish", json={"version": post["version"]})
 
 
 @pytest.mark.parametrize(("method", "url"), ADMIN_ENDPOINTS)
@@ -96,9 +81,9 @@ def test_draft_stays_private(owner, client):
     assert client.get("/api/v1/posts").json()["items"] == []
 
 
-def test_editing_a_live_post_does_not_change_what_readers_see(owner, client, db):
-    post = create(owner, slug="hello", title="Live title")
-    put_live(db, post)
+def test_editing_a_live_post_does_not_change_what_readers_see(owner, client):
+    post = create(owner, slug="hello", title="Live title", description="D", body_markdown="B")
+    publish(owner, post)
     opened = owner.get(f"{URL}/{post['id']}").json()
     assert opened["status"] == "published"
     assert opened["live_url"] == "https://blog.test/posts/hello"
@@ -109,9 +94,9 @@ def test_editing_a_live_post_does_not_change_what_readers_see(owner, client, db)
     assert client.get("/api/v1/posts/hello").json()["title"] == "Live title"
 
 
-def test_url_is_locked_after_publishing(owner, db):
-    post = create(owner, slug="hello")
-    put_live(db, post)
+def test_url_is_locked_after_publishing(owner):
+    post = create(owner, slug="hello", title="T", description="D", body_markdown="B")
+    publish(owner, post)
     assert save(owner, post, slug="changed").json()["detail"]["code"] == "slug_locked"
     # Sending the same slug back is not a change.
     assert save(owner, post, slug="hello").status_code == 200
@@ -171,6 +156,7 @@ def test_repeated_tags_are_merged(owner):
         {"body_markdown": "null \x00 character"},
         {"body_markdown": "x" * 500_001},
         {"tags": [" "]},
+        {"tags": ["!?"]},
         {"tags": [str(number) for number in range(11)]},
         {"status": "published"},
     ],

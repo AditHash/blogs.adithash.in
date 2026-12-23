@@ -53,6 +53,7 @@ def test_published_post_is_readable(client, publish):
         "published_at": "2026-01-01T00:00:00Z",
         "updated_at": None,
         "reading_minutes": 3,
+        "tags": [],
     }
     assert client.get("/api/v1/posts").json()["items"] == [summary]
     assert client.get("/api/v1/posts/hello").json() == summary | {"body_markdown": "word " * 660}
@@ -112,7 +113,7 @@ def test_pages_are_newest_first_without_gaps_or_repeats(client, publish):
 
 
 @pytest.mark.parametrize(
-    "query", ["limit=0", "limit=51", "limit=x", "cursor=nonsense", "cursor=%00", "cursor=", "cursor=%C3%A9"]
+    "query", ["limit=0", "limit=51", "limit=x", "cursor=nonsense", "cursor=%00", "cursor=", "cursor=%C3%A9", "tag=%00", "tag="]
 )
 def test_bad_list_parameters_are_rejected(client, query):
     assert client.get(f"/api/v1/posts?{query}").status_code == 422
