@@ -1,6 +1,6 @@
 # blogs.adithash.in · Publishing platform plan
 
-**Version 2 · 23 December 2026 · Implementation plan**
+**Version 2.1 · 23 December 2026 · Implementation plan**
 
 This document describes the planned upgrade. The [README](../README.md) covers the current file-based workflow.
 
@@ -66,7 +66,7 @@ Keep one repository and two Vercel projects. Leave the frontend at the root and 
 
 **Public caching.** Render published pages on demand. Cache public HTML and data so repeat reads can avoid waking Neon. After each publish, update, archive or withdrawal, invalidate the article, homepage, previous and current tag pages, sitemap, RSS, social image and affected media. Use an authenticated server-to-server request to Next.js. Persist pending invalidations in the publishing transaction, retry failures and show a pending status until confirmed. Set a bounded cache lifetime as a fallback. Never put drafts, authorization checks, sessions or previews in shared caches. Treat backend outages as temporary errors, not missing posts.
 
-**Owner login.** Use Authlib in FastAPI with a fixed GitHub OAuth callback at `https://blogs.adithash.in/api/v1/auth/github/callback`. Use single-use state and PKCE with S256. Exchange the authorization code server-side, fetch the authenticated profile and compare its numeric GitHub ID against the configured owner ID. Request no repository permissions. Discard the provider token after identification. Deny other IDs. Rotate the session on login, set an opaque Secure, HttpOnly, SameSite=Lax cookie, and revoke the stored session on logout or expiry. Use separate OAuth credentials for local development. No Firebase or Google Cloud project is required.
+**Owner login.** Use Authlib in FastAPI with a fixed GitHub OAuth callback at `https://blogs.adithash.in/api/v1/auth/github/callback`. Use single-use state and PKCE with S256. Exchange the authorization code server-side, fetch the authenticated profile and compare its numeric GitHub ID against the configured owner ID. Request no repository permissions. Discard the provider token after identification. Deny other IDs. Rotate the session on login, set an opaque Secure, HttpOnly, SameSite=Lax cookie, and revoke the stored session on logout or expiry. Expire sessions after 7 days without activity and 30 days in total, so a long writing session is not cut off. Use separate OAuth credentials for local development. No Firebase or Google Cloud project is required.
 
 ## 4. Data and publishing rules
 
@@ -77,6 +77,7 @@ Keep one repository and two Vercel projects. Leave the frontend at the root and 
 | `drafts` | One editable row per post. Title, description, Markdown, tag list, cover ID, version number and saved time. |
 | `revisions` | Immutable snapshots of the complete published content and metadata. Each live pointer must reference a revision belonging to that post. |
 | `tags`, `revision_tags` | Unique tag slug and display name. Use the live revision for public tag lists and counts. |
+| `audit_logs` | Event type, actor ID, target ID and time for sign-ins, refused sign-ins, session revocation, uploads, edits, publication and withdrawal. Never store tokens, cookies or article text. |
 | `media`, `draft_media`, `revision_media` | Opaque asset ID, private object keys, MIME type, dimensions, size, validation state and references. Store alt text per use in the Markdown. |
 
 Use UTC timestamps. Index public lists by publication date and ID, and index both sides of tag and asset lookups. Reject duplicate slugs with a useful conflict message. Reserve old slugs if URL changes are ever supported and serve a permanent redirect to the current canonical URL.
@@ -103,9 +104,13 @@ All API paths below start with `/api/v1`. Keep public and author response models
 
 **Image handling.** The editor requests a short-lived upload grant for a unique staging key. The browser sends the file directly to the private Blob store. FastAPI verifies actual bytes, size, pixel limits and decodability before re-encoding to a separate key, stripping EXIF information and generating variants. Begin with PNG, JPEG and WebP. Reject SVG, executable formats and unvalidated inputs. A failed upload stays visible in the editor with a retry option. Expire abandoned staging objects.
 
-Store a stable reference such as `![Request path through the agent](/media/{id}/wide)` in Markdown. The renderer maps it to the authenticated preview path in the editor. Never store expiring signed URLs in articles. Render width and height to prevent layout jumps, allow tap-to-enlarge for diagrams, and use absolute public URLs in RSS and social previews. Keep private responses out of shared image caches. An image still used by another published article remains available.
+Store a stable reference such as `![Request path through the agent](/media/{id}/wide)` in Markdown. The renderer maps it to the authenticated preview path in the editor. Never store expiring signed URLs in articles. Render width and height to prevent layout jumps, allow tap-to-enlarge for diagrams, and use absolute public URLs in RSS and social previews. Let the CDN cache `/media` responses for live images, and purge them on withdrawal, so repeat views do not run a function or read from Blob. Keep private responses out of shared image caches. An image still used by another published article remains available.
 
 **Security.** Use secure, HTTP-only, same-site session cookies, check Origin and CSRF tokens for writes, and rate-limit login and uploads. Permit only approved OAuth callbacks. Reject unsafe link protocols, raw scripts and arbitrary embedded HTML. Sanitize generated markup while preserving safe code formatting and heading IDs. Keep secrets in environment-specific stores. Avoid logging draft bodies, cookies or signed URLs. Use separate storage and database credentials for local, staging and production.
+
+- **Rate limits.** Use Vercel firewall rules for public traffic, so floods are stopped before they run a function or wake Neon. Keep counters in PostgreSQL only for sign-in, uploads and publishing. Do not rely on in-memory counters, because instances scale independently.
+- **Content security policy.** Do not use nonces on public pages, because they require rendering every request and would defeat caching. Test script hashes as a replacement for `unsafe-inline`.
+- **Automated checks.** Keep security tests in the repository and run them on every push: no session, another GitHub user, an expired session, a cross-site write, a draft requested publicly, unsafe Markdown and an invalid upload must all be refused, including when calling the backend URL directly. Add `pip-audit` beside `npm audit`. External scans and reviews add to these tests and do not replace them.
 
 ## 6. Search and reading experience
 
@@ -113,7 +118,8 @@ Store a stable reference such as `![Request path through the agent](/media/{id}/
 - Preserve the existing BlogPosting JSON-LD and Open Graph metadata. Include the author profile, first publication, last meaningful update and a public cover image when available. Use the generated card as a fallback. Verify a new slug produces a valid share image without a rebuild.
 - Keep the table of contents for articles with at least three H2s. Preserve anchors across edits where practical. Support copyable code, horizontally scrollable tables, keyboard navigation, visible focus and readable dark-mode syntax.
 - Serve published URLs in the sitemap with accurate modification dates. Include a sitemap reference in robots.txt. Require authentication for previews and exclude staging from indexing. A crawler directive alone cannot protect drafts.
-- After the first real article, verify domain access in Google Search Console, submit the sitemap, inspect the article URL, validate structured data and review indexing reports. Submit to Bing Webmaster Tools if desired. Search engines control indexing and ranking. If cross-posting, publish here first and set the original canonical URL where supported.
+- After the first real article, verify domain access in Google Search Console, submit the sitemap, inspect the article URL, validate structured data and review indexing reports. Submit to Bing Webmaster Tools if desired. Search engines control indexing and ranking.
+- Cross-post by hand in v1, always after publishing here. Import to DEV Community from RSS and to Medium by URL, then check the canonical link, images and code blocks before publishing each copy. On LinkedIn, share a short post that links to the article.
 
 ## 7. Delivery sequence
 
