@@ -62,7 +62,7 @@ def sign_in(client):
 
 
 def assert_not_signed_in(client, response, error):
-    assert response.headers["location"] == f"{SITE}/admin?login_error={error}"
+    assert response.headers["location"] == f"{SITE}/admin/login?error={error}"
     assert SESSION_COOKIE not in client.cookies
     assert client.get("/api/v1/auth/me").status_code == 401
 

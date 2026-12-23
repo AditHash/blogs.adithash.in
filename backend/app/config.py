@@ -3,6 +3,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
 
+from dotenv import load_dotenv
 from pydantic import Field, SecretStr, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -11,14 +12,16 @@ from app.errors import ApiError
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 logger = logging.getLogger("app.config")
 
+# Values that are already set win, so hosting settings and tests are never overridden.
+load_dotenv(BACKEND_DIR / ".env")
+
 LongSecret = Annotated[SecretStr, Field(min_length=32)]
 
 
 class Settings(BaseSettings):
-    """Settings from environment variables, or backend/.env during local development."""
+    """Settings from environment variables, checked when they are first used."""
 
     model_config = SettingsConfigDict(
-        env_file=BACKEND_DIR / ".env",
         extra="ignore",
         env_ignore_empty=True,
         # Validation errors would otherwise print the values, including passwords.

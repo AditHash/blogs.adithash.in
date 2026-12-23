@@ -144,8 +144,8 @@ def finish_login(
     old_token: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
 ) -> RedirectResponse:
     def back_to_dashboard(error: str | None = None) -> RedirectResponse:
-        query = f"?login_error={error}" if error else ""
-        response = RedirectResponse(f"{settings.public_url}/admin{query}", status_code=303)
+        page = f"/admin/login?error={error}" if error else "/admin"
+        response = RedirectResponse(settings.public_url + page, status_code=303)
         response.delete_cookie(STATE_COOKIE, **COOKIE_OPTIONS)
         return response
 
