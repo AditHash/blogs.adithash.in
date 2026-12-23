@@ -102,3 +102,40 @@ class Revision(Base):
     description: Mapped[str]
     body_markdown: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class LoginAttempt(Base):
+    """A sign-in waiting for GitHub to send the browser back. Deleted on first use."""
+
+    __tablename__ = "login_attempts"
+
+    state_hash: Mapped[str] = mapped_column(primary_key=True)
+    code_verifier: Mapped[str]
+    expires_at: Mapped[datetime] = mapped_column(index=True)
+
+
+class AuthorSession(Base):
+    """A signed-in browser. Only a hash is stored, so a leaked table cannot sign anyone in."""
+
+    __tablename__ = "sessions"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    author_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("authors.id"), index=True)
+    token_hash: Mapped[str] = mapped_column(unique=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    last_seen_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    expires_at: Mapped[datetime]
+    revoked_at: Mapped[datetime | None]
+
+
+class AuditLog(Base):
+    """Who did what, and when. Never holds tokens, cookies or article text."""
+
+    __tablename__ = "audit_logs"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    event: Mapped[str]
+    # A GitHub ID, because refused visitors have no author record.
+    actor_github_id: Mapped[int] = mapped_column(BigInteger)
+    target_id: Mapped[uuid.UUID | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now(), index=True)

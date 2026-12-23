@@ -1,6 +1,6 @@
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, FastAPI, Request
 
-from app import posts
+from app import auth, posts
 
 app = FastAPI(title="blogs.adithash.in API")
 
@@ -14,4 +14,13 @@ def health() -> dict[str, str]:
 
 
 api.include_router(posts.router)
+api.include_router(auth.router)
 app.include_router(api)
+
+
+@app.middleware("http")
+async def never_cache_private_responses(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith(("/api/v1/auth", "/api/v1/admin")):
+        response.headers["Cache-Control"] = "no-store"
+    return response
