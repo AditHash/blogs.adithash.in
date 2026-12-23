@@ -1,0 +1,101 @@
+import uuid
+from datetime import datetime
+
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    MetaData,
+    Text,
+    UniqueConstraint,
+    func,
+    text,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+class Base(DeclarativeBase):
+    # Predictable constraint names, so later migrations can refer to them.
+    metadata = MetaData(
+        naming_convention={
+            "ix": "ix_%(table_name)s_%(column_0_N_name)s",
+            "uq": "uq_%(table_name)s_%(column_0_N_name)s",
+            "ck": "ck_%(table_name)s_%(constraint_name)s",
+            "fk": "fk_%(table_name)s_%(column_0_N_name)s_%(referred_table_name)s",
+            "pk": "pk_%(table_name)s",
+        }
+    )
+    # Every timestamp is timezone-aware.
+    type_annotation_map = {datetime: DateTime(timezone=True), str: Text}
+
+
+class Author(Base):
+    __tablename__ = "authors"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    # GitHub usernames can change hands. The numeric ID cannot.
+    github_id: Mapped[int] = mapped_column(BigInteger, unique=True)
+    display_name: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Post(Base):
+    """A post's identity and URL. Its readable content lives in revisions."""
+
+    __tablename__ = "posts"
+    __table_args__ = (
+        # Including the post ID stops a post from pointing at another post's revision.
+        ForeignKeyConstraint(
+            ["live_revision_id", "id"],
+            ["revisions.id", "revisions.post_id"],
+            name="fk_posts_live_revision",
+            use_alter=True,
+        ),
+        CheckConstraint("slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'", name="slug_format"),
+        CheckConstraint(
+            "live_revision_id IS NULL OR first_published_at IS NOT NULL",
+            name="live_has_publication_date",
+        ),
+        CheckConstraint(
+            "live_revision_id IS NULL OR archived_at IS NULL",
+            name="archived_is_not_live",
+        ),
+        Index(
+            "ix_posts_live_by_date",
+            "first_published_at",
+            "id",
+            postgresql_where=text("live_revision_id IS NOT NULL"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    author_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("authors.id"), index=True)
+    slug: Mapped[str] = mapped_column(unique=True)
+    # Null means readers cannot see the post.
+    live_revision_id: Mapped[uuid.UUID | None]
+    first_published_at: Mapped[datetime | None]
+    archived_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Revision(Base):
+    """A snapshot of a post, taken when it is published and never edited afterwards."""
+
+    __tablename__ = "revisions"
+    __table_args__ = (
+        UniqueConstraint("post_id", "number"),
+        # The target of the posts.live_revision_id foreign key.
+        UniqueConstraint("id", "post_id"),
+        CheckConstraint("number > 0", name="number_positive"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    post_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("posts.id"))
+    number: Mapped[int]
+    title: Mapped[str]
+    description: Mapped[str]
+    body_markdown: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
