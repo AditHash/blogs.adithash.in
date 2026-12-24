@@ -94,14 +94,16 @@ function layOutImages({ base, media }) {
 
 function finishTablesAndTasks() {
   return (tree) => {
+    let tables = 0;
     visit(tree, "element", (node, index, parent) => {
       if (node.tagName === "input") {
         node.properties.ariaLabel = node.properties.checked ? "Done" : "To do";
       }
       if (node.tagName !== "table") return;
+      tables += 1;
       parent.children[index] = element(
         "div",
-        { className: ["table"], role: "region", ariaLabel: "Table", tabIndex: 0 },
+        { className: ["table"], role: "region", ariaLabel: `Table ${tables}`, tabIndex: 0 },
         [node],
       );
       return SKIP;

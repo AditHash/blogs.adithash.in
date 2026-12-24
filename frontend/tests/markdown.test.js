@@ -78,7 +78,9 @@ test("unknown languages and stray HTML in code still show as text", async () => 
 });
 
 test("tables scroll by keyboard, and tasks and footnotes are labelled", async () => {
-  assert.match(await html("| a |\n| --- |\n| b |"), /<div class="table" role="region" aria-label="Table" tabindex="0"><table>/);
+  assert.match(await html("| a |\n| --- |\n| b |"), /<div class="table" role="region" aria-label="Table 1" tabindex="0"><table>/);
+  // Screen readers need a different name for each table on a page.
+  assert.match(await html("| a |\n| --- |\n\ntext\n\n| b |\n| --- |"), /aria-label="Table 2"/);
   assert.match(await html("- [x] Ship"), /aria-label="Done"/);
   const footnote = await html("Text[^1]\n\n[^1]: Note");
   const target = /href="#([^"]+fn-1)"/.exec(footnote)[1];
