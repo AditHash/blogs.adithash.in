@@ -99,6 +99,12 @@ button:not(:disabled), summary { cursor: pointer; }
 .prose .table { display: block; overflow-x: auto; }
 .prose table { min-width: 100%; border-collapse: collapse; font-size: 0.95rem; line-height: 1.55; }
 .prose :is(th, td) { min-width: 7rem; border-bottom: 1px solid var(--border); padding: 0.65rem 1.5rem 0.65rem 0; text-align: left; vertical-align: top; }
+/* On a phone, tighter cells let most tables fit without sideways scrolling. */
+@media (max-width: 30rem) {
+  .prose table { font-size: 0.875rem; }
+  .prose :is(th, td) { min-width: 5rem; padding-right: 0.9rem; }
+  .prose :is(th, td):last-child { padding-right: 0; }
+}
 .prose th { border-bottom-color: var(--foreground); font-weight: 600; }
 .prose [align="right"] { text-align: right; }
 .prose [align="center"] { text-align: center; }

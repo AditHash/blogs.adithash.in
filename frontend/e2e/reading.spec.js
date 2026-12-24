@@ -55,7 +55,7 @@ test("prepare two published articles", async ({ browser }) => {
 test.describe("a visitor", () => {
   test.use(asVisitor);
 
-  for (const path of ["/", ARTICLE, "/posts", "/tags/ai-agents", "/search?q=agent"]) {
+  for (const path of ["/", "/about", ARTICLE, "/posts", "/tags/ai-agents", "/search?q=agent"]) {
     test(`${path} fits every width and is accessible in both themes`, async ({ page }) => {
       for (const width of WIDTHS) {
         await page.setViewportSize({ width, height: 900 });
@@ -127,7 +127,7 @@ test.describe("a visitor", () => {
     await expect(page.getByText("Measured on made-up test data.")).toBeVisible();
     await page.getByText("On this page").first().click();
     await expect(page.getByRole("link", { name: "Part 1: python" }).first()).toBeVisible();
-    await page.goto("/");
+    await page.goto("/posts");
     await page.getByLabel("Search articles").fill("shorter");
     await page.getByRole("button", { name: "Search" }).click();
     await expect(page.getByRole("link", { name: "A shorter article" })).toBeVisible();
@@ -153,7 +153,7 @@ test.describe("a visitor", () => {
     const problems = [];
     page.on("console", (message) => message.type() === "error" && problems.push(message.text()));
     page.on("pageerror", (error) => problems.push(error.message));
-    for (const path of ["/", ARTICLE, "/posts", "/tags/ai-agents", "/search?q=agent"]) {
+    for (const path of ["/", "/about", ARTICLE, "/posts", "/tags/ai-agents", "/search?q=agent"]) {
       await page.goto(path);
       await settled(page);
     }

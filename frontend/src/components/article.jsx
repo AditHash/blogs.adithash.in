@@ -1,4 +1,6 @@
-import { PostTags } from "@/components/post-list";
+import Link from "next/link";
+import { Avatar } from "@/components/author";
+import { PostTags, PublishedDate, ReadingTime } from "@/components/post-list";
 import Prose from "@/components/prose";
 import ReadingProgress from "@/components/reading-progress";
 import TableOfContents from "@/components/table-of-contents";
@@ -22,15 +24,15 @@ export default async function Article({ post, mediaBase = PUBLIC_MEDIA }) {
       <header className="mx-auto max-w-[45rem]">
         <h1 className="text-4xl leading-[1.1] sm:text-[4.0625rem] sm:leading-[1.08]">{post.title}</h1>
         <p className="mt-6 text-lg leading-relaxed text-secondary sm:text-xl">{post.description}</p>
-        <div className="mt-8 flex flex-wrap gap-x-5 gap-y-1 border-t border-border pt-5 text-sm text-secondary">
-          <a href={SITE.portfolio} rel="author" className="font-medium text-foreground underline-offset-4 hover:underline">
-            {SITE.author}
-          </a>
-          {published && <time dateTime={post.published_at}>{published}</time>}
+        <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border pt-5 text-sm text-secondary">
+          <Link href="/about" rel="author" className="flex w-full items-center sm:w-auto gap-2 font-medium text-foreground underline-offset-4 hover:underline">
+            <Avatar size={28} /> {SITE.author}
+          </Link>
+          {published && <PublishedDate date={post.published_at} />}
           {updated && updated !== published && (
             <span>Updated <time dateTime={post.updated_at}>{updated}</time></span>
           )}
-          <span>{post.reading_minutes} min read</span>
+          <ReadingTime minutes={post.reading_minutes} />
         </div>
         <div className="mt-2"><PostTags tags={post.tags} /></div>
       </header>

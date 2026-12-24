@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Article from "@/components/article";
+import { AuthorCard } from "@/components/author";
 import SharePost from "@/components/share-post";
 import { decodeParam, getPost } from "@/lib/api";
 import { formatDate } from "@/lib/format";
@@ -29,7 +30,7 @@ export async function generateMetadata({ params }) {
       description: post.description,
       publishedTime: post.published_at,
       modifiedTime: post.updated_at ?? post.published_at,
-      authors: [SITE.portfolio],
+      authors: [`${SITE.url}/about`],
       tags: post.tags.map((tag) => tag.name),
       images: [{ url: shareImage(post), width: 1200, height: 630, alt: post.cover?.alt || post.title }],
     },
@@ -51,7 +52,7 @@ export default async function PostPage({ params }) {
     dateModified: post.updated_at ?? post.published_at,
     mainEntityOfPage: url,
     keywords: post.tags.map((tag) => tag.name),
-    author: { "@type": "Person", name: SITE.author, url: SITE.portfolio, sameAs: [SITE.github, SITE.linkedin] },
+    author: { "@type": "Person", name: SITE.author, url: `${SITE.url}/about`, sameAs: [SITE.portfolio, SITE.github, SITE.linkedin] },
   };
 
   return (
@@ -63,6 +64,7 @@ export default async function PostPage({ params }) {
       <Article post={post} />
       <footer className="no-print mx-auto mt-16 max-w-[45rem]">
         <SharePost url={url} />
+        <AuthorCard />
         <Neighbours previous={post.previous} next={post.next} />
         {post.related.length > 0 && <Related posts={post.related} />}
       </footer>

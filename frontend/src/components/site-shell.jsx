@@ -1,11 +1,13 @@
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { Globe, Rss, Search } from "lucide-react";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
+import { GitHubIcon, LinkedInIcon } from "@/components/icons";
 import ThemeToggle from "@/components/theme-toggle";
 import { SITE } from "@/lib/site";
 
 const linkClass = "text-secondary transition-colors hover:text-foreground";
+const footerLink = `${linkClass} inline-flex items-center gap-1.5 px-2 py-2`;
 
 export default function SiteShell({ children }) {
   return (
@@ -21,11 +23,12 @@ export default function SiteShell({ children }) {
           <Link href="/" className="font-semibold tracking-tight whitespace-nowrap">
             {SITE.title}
           </Link>
-          <nav aria-label="Main" className="flex items-center gap-1 text-sm sm:gap-2">
+          <nav aria-label="Main" className="-mr-2.5 flex items-center text-sm sm:gap-2">
             <Link href="/posts" className={`${linkClass} px-2 py-2`}>Articles</Link>
+            <Link href="/about" className={`${linkClass} px-2 py-2`}>About</Link>
             <a href={SITE.portfolio} className={`${linkClass} hidden px-2 py-2 sm:block`}>Portfolio</a>
             <Link href="/search" aria-label="Search" className="icon-button">
-              <Search size={18} aria-hidden="true" />
+              <Search size={18} aria-hidden="true" className="text-blue-600 dark:text-blue-400" />
             </Link>
             <ThemeToggle />
           </nav>
@@ -36,12 +39,12 @@ export default function SiteShell({ children }) {
       </main>
       <footer className="border-t border-border">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-8 text-sm text-secondary sm:px-8">
-          <span>© {SITE.author}</span>
+          <Link href="/about" className={linkClass}>© {SITE.author}</Link>
           <nav aria-label="Elsewhere" className="-mx-2 flex flex-wrap">
-            <a href={SITE.portfolio} className={`${linkClass} px-2 py-2 sm:hidden`}>Portfolio</a>
-            <a href={SITE.github} className={`${linkClass} px-2 py-2`}>GitHub</a>
-            <a href={SITE.linkedin} className={`${linkClass} px-2 py-2`}>LinkedIn</a>
-            <a href="/feed.xml" className={`${linkClass} px-2 py-2`}>RSS</a>
+            <a href={SITE.portfolio} className={`${footerLink} sm:hidden`}><Globe size={15} aria-hidden="true" className="text-teal-600 dark:text-teal-400" /> Portfolio</a>
+            <a href={SITE.github} className={footerLink}><GitHubIcon size={15} className="text-foreground" /> GitHub</a>
+            <a href={SITE.linkedin} className={footerLink}><LinkedInIcon size={15} /> LinkedIn</a>
+            <a href="/feed.xml" className={footerLink}><Rss size={15} aria-hidden="true" className="text-orange-600 dark:text-orange-400" /> RSS</a>
           </nav>
         </div>
       </footer>
