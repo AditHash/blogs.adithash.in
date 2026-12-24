@@ -4,6 +4,7 @@ out/
 *.log
 .env*
 !.env.example
+!.env.example.production
 .vercel
 .DS_Store
 .venv/
