@@ -10,6 +10,7 @@ import LivePreview from "./live-preview";
 import MarkdownField from "./markdown-field";
 import PublishDialog from "./publish-dialog";
 import RefreshNotice from "./refresh-notice";
+import ThemeToggle from "@/components/theme-toggle";
 import { call, IMAGE_TYPES, uploadImage } from "@/lib/admin-client";
 import { ALT_PLACEHOLDER, parseTags, publishChecks, suggestSlug } from "@/lib/draft";
 import { DraftStore } from "@/lib/draft-store";
@@ -182,6 +183,7 @@ export default function Editor({ post: initialPost }) {
           </Link>
           <SaveStatus status={status} unsaved={unsaved} problems={problems} isNew={!post} />
           <div className="ml-auto flex items-center gap-2">
+            <ThemeToggle />
             <button type="button" onClick={() => store.save()} disabled={!unsaved || archived} className="button hidden sm:inline-flex">Save</button>
             <button type="button" onClick={preview} className="button">Preview</button>
             <button type="button" onClick={() => setOpen("publish")} disabled={archived || upToDate} className="button button-primary">

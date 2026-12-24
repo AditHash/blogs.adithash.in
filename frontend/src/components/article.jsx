@@ -20,7 +20,7 @@ export default async function Article({ post, mediaBase = PUBLIC_MEDIA }) {
     <article>
       <ReadingProgress />
       <header className="mx-auto max-w-[45rem]">
-        <h1 className="text-[2rem] leading-[1.12] sm:text-5xl">{post.title}</h1>
+        <h1 className="text-4xl leading-[1.1] sm:text-[4.0625rem] sm:leading-[1.08]">{post.title}</h1>
         <p className="mt-6 text-lg leading-relaxed text-secondary sm:text-xl">{post.description}</p>
         <div className="mt-8 flex flex-wrap gap-x-5 gap-y-1 border-t border-border pt-5 text-sm text-secondary">
           <a href={SITE.portfolio} rel="author" className="font-medium text-foreground underline-offset-4 hover:underline">
@@ -46,7 +46,7 @@ export default async function Article({ post, mediaBase = PUBLIC_MEDIA }) {
         />
       )}
 
-      <div className="mt-10 xl:grid xl:grid-cols-[1fr_minmax(0,45rem)_1fr] xl:gap-x-10">
+      <div className="mt-10 xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,45rem)_minmax(0,1fr)] xl:gap-x-10">
         {sections.length >= HEADINGS_FOR_CONTENTS && <TableOfContents headings={headings} />}
         <Prose html={html} className="mx-auto max-w-[45rem] xl:col-start-2 xl:row-start-1 xl:mx-0" />
       </div>
