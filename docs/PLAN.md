@@ -1,8 +1,12 @@
 # blogs.adithash.in · Publishing platform plan
 
-**Version 2.1 · 23 December 2026 · Implementation plan**
+**Version 2.2 · 24 December 2026 · Implementation plan**
 
-This document describes the planned upgrade. The [README](../README.md) covers the current file-based workflow.
+This is the plan the platform was built from, kept as a record of the decisions. Section 1 describes the site before the upgrade. The [README](../README.md) and the other documents in this folder describe the system as it is.
+
+**Status.** Stages 1 to 4 are built and tested locally. Stage 5 has not started: nothing has been deployed, and GitHub sign-in and Vercel Blob have only been tested with stand-ins. [Deployment](DEPLOYMENT.md) lists the remaining steps.
+
+**Added to the plan:** search, a featured article, unarchiving, a list of recent activity, and a second page refresh that catches pages being rendered during a change. The dashboard uses Inter and JetBrains Mono, like the public site.
 
 Keep [blogs.adithash.in](https://blogs.adithash.in/) and the existing [GitHub project](https://github.com/AditHash/blogs.adithash.in). The first release is complete when Aditya can write an illustrated technical article in a browser, save it privately, publish it at a stable URL and revise it later without exposing unfinished changes. Publishing should require no Git commit, build or deployment.
 
@@ -12,12 +16,12 @@ The current site builds pages from Markdown in a public repository. Preserve all
 
 | Current behaviour | Decision for v1 |
 | --- | --- |
-| [Site configuration](https://github.com/AditHash/blogs.adithash.in/blob/main/src/lib/site.js) already names the correct host. | Keep the host, branding, typography, dark mode and public paths. Keep the frontend in `frontend/`, and set that as the Vercel project's root directory when this change is released. |
-| [Post loader](https://github.com/AditHash/blogs.adithash.in/blob/main/src/lib/posts.js) reads Markdown files and can expose drafts in previews. Anyone can read files committed to this public repo. | Use the database as the only source of real posts after cutover. Keep the formatting guide as a fixture. Never commit private drafts or original uploads. |
-| [Article](https://github.com/AditHash/blogs.adithash.in/blob/main/src/app/posts/%5Bslug%5D/page.jsx) and [tag pages](https://github.com/AditHash/blogs.adithash.in/blob/main/src/app/tags/%5Btag%5D/page.jsx) restrict routes to parameters generated at build time. | Resolve new slugs at request time. Replace file lookups in metadata, listings, article bodies and share cards together. |
-| [Markdown rendering](https://github.com/AditHash/blogs.adithash.in/blob/main/src/lib/markdown.js) supports GitHub-style tables, highlighted code and linked headings. | Reuse the same rendering path for private preview and public HTML. Add responsive images, captions and safe URL handling. |
-| [RSS](https://github.com/AditHash/blogs.adithash.in/blob/main/src/app/feed.xml/route.js) is explicitly static. The [sitemap](https://github.com/AditHash/blogs.adithash.in/blob/main/src/app/sitemap.js) reads files. | Generate both from published records and invalidate them on publication changes. Verify the deployed responses after publication and withdrawal. |
-| [Browser security policy](https://github.com/AditHash/blogs.adithash.in/blob/main/next.config.js) restricts images and connections to the same origin, with data images allowed. | Keep image display on the blog host. Allow direct upload connections only to the exact storage endpoint, and test the production content security policy. |
+| [Site configuration](https://github.com/AditHash/blogs.adithash.in/blob/ed6a43b/src/lib/site.js) already names the correct host. | Keep the host, branding, typography, dark mode and public paths. Keep the frontend in `frontend/`, and set that as the Vercel project's root directory when this change is released. |
+| [Post loader](https://github.com/AditHash/blogs.adithash.in/blob/ed6a43b/src/lib/posts.js) reads Markdown files and can expose drafts in previews. Anyone can read files committed to this public repo. | Use the database as the only source of real posts after cutover. Keep the formatting guide as a fixture. Never commit private drafts or original uploads. |
+| [Article](https://github.com/AditHash/blogs.adithash.in/blob/ed6a43b/src/app/posts/%5Bslug%5D/page.jsx) and [tag pages](https://github.com/AditHash/blogs.adithash.in/blob/ed6a43b/src/app/tags/%5Btag%5D/page.jsx) restrict routes to parameters generated at build time. | Resolve new slugs at request time. Replace file lookups in metadata, listings, article bodies and share cards together. |
+| [Markdown rendering](https://github.com/AditHash/blogs.adithash.in/blob/ed6a43b/src/lib/markdown.js) supports GitHub-style tables, highlighted code and linked headings. | Reuse the same rendering path for private preview and public HTML. Add responsive images, captions and safe URL handling. |
+| [RSS](https://github.com/AditHash/blogs.adithash.in/blob/ed6a43b/src/app/feed.xml/route.js) is explicitly static. The [sitemap](https://github.com/AditHash/blogs.adithash.in/blob/ed6a43b/src/app/sitemap.js) reads files. | Generate both from published records and invalidate them on publication changes. Verify the deployed responses after publication and withdrawal. |
+| [Browser security policy](https://github.com/AditHash/blogs.adithash.in/blob/ed6a43b/next.config.js) restricts images and connections to the same origin, with data images allowed. | Keep image display on the blog host. Allow direct upload connections only to the exact storage endpoint, and test the production content security policy. |
 
 **Scope.** One author, public reading, GitHub sign-in for the owner, split Markdown preview and private drafts. Target ₹0 in additional monthly hosting within free allowances, excluding the existing domain renewal. Defer Google sign-in, reader accounts, comments, likes, newsletters and automatic syndication.
 
@@ -157,7 +161,7 @@ Deliver each stage through a reviewable change. Keep production on the current r
 
 ## Reference links
 
-- [Project README and original publishing workflow](https://github.com/AditHash/blogs.adithash.in/blob/main/README.md)
+- [Project README and original publishing workflow](https://github.com/AditHash/blogs.adithash.in/blob/ed6a43b/README.md)
 - [Next.js route configuration](https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config) and [sitemap behaviour](https://nextjs.org/docs/app/api-reference/file-conventions/metadata/sitemap)
 - [Google Search Essentials](https://developers.google.com/search/docs/essentials) and [article structured data](https://developers.google.com/search/docs/appearance/structured-data/article)
 - [GitHub OAuth flow](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps) and [Neon connection pooling](https://neon.com/docs/connect/connection-pooling)

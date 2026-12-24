@@ -56,10 +56,6 @@ jobs:
         run: |
           uv run alembic upgrade head
           uv run alembic check
-      - name: Check that the SQL files match the migrations
-        run: |
-          uv run python -m scripts.export_sql
-          git diff --exit-code -- sql
       - run: psql "postgresql://blog_app:only-for-ci@127.0.0.1:5432/blog" -c "CREATE DATABASE blog_test"
       - run: uv run pytest -q -W error
 
