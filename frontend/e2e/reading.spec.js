@@ -8,6 +8,14 @@ const SHOTS = process.env.SCREENSHOTS;
 
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
+// Fonts and the images on screen have loaded. Hidden images, and those further down, are not loaded yet.
+const settled = (page) =>
+  page.evaluate(async () => {
+    await document.fonts.ready;
+    const visible = [...document.images].filter((image) => image.checkVisibility() && image.getBoundingClientRect().top < innerHeight);
+    await Promise.all(visible.map((image) => image.decode()));
+  });
+
 test.describe.configure({ mode: "serial" });
 
 test("prepare two published articles", async ({ browser }) => {
@@ -54,7 +62,7 @@ test.describe("a visitor", () => {
         await page.goto(path);
         expect(await overflow(page), `${width}px`).toBeLessThanOrEqual(0);
         if (SHOTS && [390, 768, 1440].includes(width)) {
-          await page.waitForLoadState("networkidle");
+          await settled(page);
           await page.screenshot({ path: `${SHOTS}/${path.replace(/\W+/g, "_")}-light-${width}.png` });
         }
       }
@@ -134,7 +142,7 @@ test.describe("a visitor", () => {
     page.on("pageerror", (error) => problems.push(error.message));
     for (const path of ["/", ARTICLE, "/posts", "/tags/ai-agents", "/search?q=agent"]) {
       await page.goto(path);
-      await page.waitForLoadState("networkidle");
+      await settled(page);
     }
     // Vercel's analytics scripts exist only on Vercel.
     expect(problems.filter((text) => !/_vercel|Failed to load resource.*404/.test(text))).toEqual([]);

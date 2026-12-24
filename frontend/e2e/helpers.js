@@ -65,9 +65,9 @@ export async function writeArticle(page, { title, description = "A short descrip
 }
 
 export async function publish(page) {
-  await page.getByRole("button", { name: /^Publish/ }).click();
+  await page.getByRole("button", { name: /^Publish( update)?$/ }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: /^Publish/ }).click();
+  await dialog.getByRole("button", { name: /^Publish( update)?$/ }).click();
   await expect(dialog.getByText("Readers can see it now.")).toBeVisible({ timeout: 15_000 });
   await dialog.getByRole("button", { name: "Keep writing" }).click();
 }
