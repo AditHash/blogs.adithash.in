@@ -8,10 +8,65 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# These jobs run code from pull requests, so they get no production secrets.
+# The database exists only for the length of the job.
+env:
+  ENVIRONMENT: development
+  DATABASE_URL: postgresql+psycopg://blog_app@127.0.0.1:5432/blog
+  DATABASE_URL_UNPOOLED: postgresql+psycopg://blog_app@127.0.0.1:5432/blog
+  TEST_DATABASE_URL: postgresql+psycopg://blog_app@127.0.0.1:5432/blog_test
+  UV_LOCKED: "1"
+
 jobs:
-  build:
+  backend:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    services: &database
+      postgres:
+        image: postgres:19-alpine
+        env:
+          POSTGRES_USER: blog_app
+          # Reachable only from this job, and deleted with it, so it needs no password.
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: blog
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U blog_app -d blog" --health-interval 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+      - run: uv sync
+      - name: Check dependencies for known vulnerabilities
+        # GHSA-rr9w-vmjp-9cg9 crashes Pillow's ImageMath with a crafted TIFF. This API uses no
+        # ImageMath and accepts no TIFF. Remove the exception when a fixed Pillow is released.
+        run: |
+          uv export --no-dev --no-emit-project --quiet --output-file "$RUNNER_TEMP/requirements.txt"
+          uvx pip-audit==2.10.1 --disable-pip --require-hashes \
+            --ignore-vuln GHSA-rr9w-vmjp-9cg9 -r "$RUNNER_TEMP/requirements.txt"
+      - name: Create the tables on an empty database
+        run: |
+          uv run alembic upgrade head
+          uv run alembic check
+      - run: psql "postgresql://blog_app@127.0.0.1:5432/blog" -c "CREATE DATABASE blog_test"
+      - run: uv run pytest -q -W error
+
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    services: *database
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -20,7 +75,17 @@ jobs:
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run lint
-      - run: npm run build
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: uv sync
+        working-directory: backend
+      - run: psql "postgresql://blog_app@127.0.0.1:5432/blog" -c "CREATE DATABASE blog_test"
+      # Starts the real API, builds the site against it, then uses both in a browser.
+      - run: npm run e2e

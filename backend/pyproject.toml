@@ -1,0 +1,26 @@
+[project]
+name = "backend"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.20.1",
+    "authlib>=1.10.0",
+    "fastapi>=0.168.4",
+    "httpx2>=2.18.1",
+    "pillow>=13.0.0",
+    "psycopg[binary]>=3.3.10",
+    "pydantic-settings>=2.16.4",
+    "python-dotenv>=1.2.4",
+    "sqlalchemy>=2.1.10",
+    "uvicorn>=0.58.0",
+    "vercel-blob>=0.6.6",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
