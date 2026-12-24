@@ -71,6 +71,12 @@ test.describe("a visitor", () => {
         await page.setViewportSize({ width, height: 900 });
         await page.goto(path);
         await expectAccessible(page);
+        if (SHOTS && path === ARTICLE) {
+          await page.locator("table").first().scrollIntoViewIfNeeded();
+          await page.waitForTimeout(300);
+          await page.screenshot({ path: `${SHOTS}/article-body-${colorScheme}-${width}.png` });
+          await page.evaluate(() => scrollTo(0, 0));
+        }
         if (SHOTS && colorScheme === "dark") await page.screenshot({ path: `${SHOTS}/${path.replace(/\W+/g, "_")}-dark-${width}.png` });
       }
     });

@@ -64,6 +64,19 @@ test.describe("the owner", () => {
   });
 });
 
+test("a refresh is repeated, to catch pages that were being rendered", async ({ request }) => {
+  const cache = async () => (await request.get("/")).headers()["x-nextjs-cache"];
+  const response = await request.post("/api/revalidate", {
+    headers: { authorization: "Bearer only-for-local-browser-tests-0123456789" },
+    data: { tags: ["content"] },
+  });
+  expect(response.status()).toBe(200);
+  expect(await cache()).toBe("MISS");
+  expect(await cache()).toBe("HIT");
+  await new Promise((resolve) => setTimeout(resolve, 6000));
+  expect(await cache()).toBe("MISS");
+});
+
 test("security headers and caching", async ({ request }) => {
   const home = (await request.get("/")).headers();
   expect(home["content-security-policy"]).toContain("connect-src 'self';");

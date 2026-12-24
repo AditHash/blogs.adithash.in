@@ -12,7 +12,7 @@ export function Cover({ cover, sizes, ...props }) {
 
 export function PostMeta({ post }) {
   return (
-    <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-secondary">
+    <p className="flex flex-wrap content-start gap-x-4 gap-y-1 text-sm text-secondary">
       <time dateTime={post.published_at}>{formatDate(post.published_at)}</time>
       <span>{post.reading_minutes} min read</span>
     </p>
@@ -51,7 +51,7 @@ export default function PostList({ posts, headingLevel: Heading = "h2" }) {
             <div className="relative z-10 mt-2 w-fit"><PostTags tags={post.tags} /></div>
           </div>
           {post.cover && (
-            <Cover cover={post.cover} alt="" sizes="176px" loading="lazy" className="hidden h-28 w-44 rounded border border-border object-cover md:block" />
+            <Cover cover={post.cover} alt="" sizes="176px" loading="lazy" className="hidden aspect-[1200/630] h-auto w-44 rounded border border-border object-cover md:block" />
           )}
         </li>
       ))}

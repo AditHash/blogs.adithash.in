@@ -152,10 +152,12 @@ test("an article from first draft to archive and back", async ({ page, browser }
     await expect(visitor.getByRole("region", { name: "Featured article" })).toContainText("Context engineering");
   });
 
-  const expectHidden = async () => {
-    for (const path of [url, image, `/og/${slug}`, "/tags/ai-agents"]) expect((await read(path)).status, path).toBe(404);
-    for (const path of ["/", "/feed.xml", "/sitemap.xml"]) expect((await read(path)).text, path).not.toContain(slug);
-  };
+  // A page being rendered at the moment of the change is removed by the second refresh.
+  const expectHidden = () =>
+    expect(async () => {
+      for (const path of [url, image, `/og/${slug}`, "/tags/ai-agents"]) expect((await read(path)).status, path).toBe(404);
+      for (const path of ["/", "/feed.xml", "/sitemap.xml"]) expect((await read(path)).text, path).not.toContain(slug);
+    }).toPass({ timeout: 10_000 });
 
   await test.step("withdraw, archive and recover it", async () => {
     await manage(page, "Unpublish");
