@@ -22,15 +22,15 @@ export default async function Home() {
   return (
     <>
       <section className="max-w-4xl">
-        <h1 className="text-4xl leading-[1.05] sm:text-6xl lg:text-7xl">{SITE.tagline}</h1>
-        <p className="mt-6 max-w-2xl text-lg leading-relaxed text-secondary sm:text-xl">
+        <h1 className="rise text-4xl leading-[1.05] sm:text-6xl lg:text-7xl">{SITE.tagline}</h1>
+        <p className="rise rise-2 mt-6 max-w-2xl text-lg leading-relaxed text-secondary sm:text-xl">
           I'm Aditya, a backend developer in Kolkata. This is where I write about what I build and learn.
         </p>
       </section>
 
       {featured && <Featured post={featured} />}
 
-      <section aria-labelledby="latest" className="mt-16 sm:mt-24">
+      <section aria-labelledby="latest" className="rise rise-4 mt-16 sm:mt-24">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
           <h2 id="latest" className="text-2xl">Latest articles</h2>
           {latest.items.length > 0 && <SearchForm />}
@@ -59,10 +59,12 @@ export default async function Home() {
 
 function Featured({ post }) {
   return (
-    <section aria-label="Featured article" className="group relative mt-14 border-t border-foreground pt-8 sm:mt-20">
+    <section aria-label="Featured article" className="rise rise-3 group relative mt-14 border-t border-foreground pt-8 sm:mt-20">
       <div className={post.cover ? "grid items-start gap-8 lg:grid-cols-2 lg:gap-14" : "max-w-3xl"}>
         {post.cover && (
-          <Cover cover={post.cover} alt="" sizes="(min-width: 1024px) 540px, 100vw" className="aspect-[1200/630] w-full rounded border border-border object-cover" />
+          <div className="overflow-hidden rounded border border-border">
+            <Cover cover={post.cover} alt="" sizes="(min-width: 1024px) 540px, 100vw" className="aspect-[1200/630] w-full object-cover transition-transform duration-500 ease-out motion-safe:group-hover:scale-[1.02]" />
+          </div>
         )}
         <div>
           <p className="mb-4 text-sm font-medium">Featured</p>

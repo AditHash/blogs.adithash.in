@@ -1,5 +1,6 @@
 export const SITE = {
   url: "https://blogs.adithash.in",
+  name: "Aditya's Blog",
   title: "Aditya Dey's blog",
   tagline: "Backend engineering and applied AI",
   description: "Notes on backend engineering and applied AI by Aditya Dey, a backend developer in Kolkata.",

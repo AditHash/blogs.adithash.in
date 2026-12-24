@@ -12,7 +12,7 @@ export default defineConfig({
   timeout: 60_000,
   forbidOnly: Boolean(process.env.CI),
   reporter: [["list"]],
-  use: { baseURL: SITE, trace: "retain-on-failure", ...devices["Desktop Chrome"] },
+  use: { baseURL: SITE, trace: "retain-on-failure", ...devices["Desktop Chrome"], contextOptions: { reducedMotion: "reduce" } },
   projects: [
     { name: "sign-in", testMatch: "sign-in.setup.js" },
     { name: "tests", testMatch: "*.spec.js", dependencies: ["sign-in"] },
