@@ -19,7 +19,8 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: "uv run uvicorn tests.e2e_app:app --port 8100",
+      // Keeps idle connections longer than the site does, so it never closes one that is about to be reused.
+      command: "uv run uvicorn tests.e2e_app:app --port 8100 --timeout-keep-alive 30",
       cwd: "../backend",
       url: `${API}/api/v1/health`,
       timeout: 60_000,

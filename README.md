@@ -37,7 +37,7 @@ Start the API:
     cp .env.example .env        # then fill it in
     uv sync
     uv run alembic upgrade head
-    uv run uvicorn app.main:app --reload
+    uv run uvicorn app.main:app --reload --timeout-keep-alive 30
 
 Start the site in a second terminal:
 

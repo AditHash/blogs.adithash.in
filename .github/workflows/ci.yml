@@ -13,12 +13,12 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # These jobs run code from pull requests, so they get no production secrets.
-# Every database and password here exists only for the length of the job.
+# The database exists only for the length of the job.
 env:
   ENVIRONMENT: development
-  DATABASE_URL: postgresql+psycopg://blog_app:only-for-ci@127.0.0.1:5432/blog
-  DATABASE_URL_UNPOOLED: postgresql+psycopg://blog_app:only-for-ci@127.0.0.1:5432/blog
-  TEST_DATABASE_URL: postgresql+psycopg://blog_app:only-for-ci@127.0.0.1:5432/blog_test
+  DATABASE_URL: postgresql+psycopg://blog_app@127.0.0.1:5432/blog
+  DATABASE_URL_UNPOOLED: postgresql+psycopg://blog_app@127.0.0.1:5432/blog
+  TEST_DATABASE_URL: postgresql+psycopg://blog_app@127.0.0.1:5432/blog_test
   UV_LOCKED: "1"
 
 jobs:
@@ -30,10 +30,11 @@ jobs:
         working-directory: backend
     services: &database
       postgres:
-        image: postgres:18-alpine
+        image: postgres:19-alpine
         env:
           POSTGRES_USER: blog_app
-          POSTGRES_PASSWORD: only-for-ci
+          # Reachable only from this job, and deleted with it, so it needs no password.
+          POSTGRES_HOST_AUTH_METHOD: trust
           POSTGRES_DB: blog
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U blog_app -d blog" --health-interval 3s --health-retries 20
@@ -56,7 +57,7 @@ jobs:
         run: |
           uv run alembic upgrade head
           uv run alembic check
-      - run: psql "postgresql://blog_app:only-for-ci@127.0.0.1:5432/blog" -c "CREATE DATABASE blog_test"
+      - run: psql "postgresql://blog_app@127.0.0.1:5432/blog" -c "CREATE DATABASE blog_test"
       - run: uv run pytest -q -W error
 
   frontend:
@@ -85,6 +86,6 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: uv sync
         working-directory: backend
-      - run: psql "postgresql://blog_app:only-for-ci@127.0.0.1:5432/blog" -c "CREATE DATABASE blog_test"
+      - run: psql "postgresql://blog_app@127.0.0.1:5432/blog" -c "CREATE DATABASE blog_test"
       # Starts the real API, builds the site against it, then uses both in a browser.
       - run: npm run e2e
