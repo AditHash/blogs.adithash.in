@@ -37,7 +37,7 @@ These need the owner's session.
 | POST `/admin/posts/{id}/unpublish` | Hide the article and keep the draft |
 | POST `/admin/posts/{id}/archive` | Hide the article and lock its draft |
 | POST `/admin/posts/{id}/unarchive` | Return it to the drafts. It does not become public |
-| POST `/admin/posts/{id}/feature` | Feature it on the homepage, replacing any other |
+| POST `/admin/posts/{id}/feature` | Feature it on the Articles page, replacing any other |
 | POST `/admin/posts/{id}/unfeature` | Stop featuring it |
 | GET `/admin/posts/{id}/revisions` | Published versions, newest first |
 | POST `/admin/posts/{id}/revisions/{number}/restore` | Copy a version into the draft. Needs `version`. Readers see no change |

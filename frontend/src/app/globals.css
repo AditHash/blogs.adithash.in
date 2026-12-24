@@ -129,6 +129,26 @@ button:not(:disabled), summary { cursor: pointer; }
 @media (hover: none) { .copy-code { opacity: 1; } }
 .prose .footnotes { margin-top: 4rem; border-top: 1px solid var(--border); padding-top: 1.5rem; font-size: 0.9rem; color: var(--secondary); }
 
+/* Homepage shapes. Without JavaScript or with reduced motion they are a plain row of links. */
+.drop { position: relative; display: flex; flex-direction: column; overflow: hidden; min-height: max(37rem, calc(100svh - 4rem)); }
+@media (min-width: 40rem) { .drop { min-height: max(34rem, calc(100svh - 4rem)); } }
+.drop-pile { margin-top: auto; display: flex; flex-wrap: wrap; align-items: end; justify-content: center; gap: 0.5rem; padding: 1.25rem; }
+.drop-shape {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5em; flex: none; user-select: none;
+  color: #0a0a0a; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; -webkit-tap-highlight-color: transparent;
+}
+.drop-shape:focus-visible { outline-offset: 4px; border-radius: inherit; z-index: 1; }
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  /* Out of the flow while hidden, so the page does not jump when the shapes start to fall. */
+  .drop[data-state="waiting"] .drop-pile { position: absolute; inset: auto 0 0; }
+  .drop[data-state="waiting"] .drop-shape { visibility: hidden; }
+}
+.drop[data-state="live"] .drop-pile { position: absolute; inset: 0; margin: 0; padding: 0; display: block; }
+.drop[data-state="live"] .drop-shape { position: absolute; top: 0; left: 0; will-change: transform; touch-action: none; cursor: grab; }
+.drop[data-state="live"] .drop-shape:active { cursor: grabbing; }
+.drop-hint { display: none; }
+.drop[data-state="live"] .drop-hint { display: block; }
+
 dialog { margin: auto; color: inherit; }
 dialog::backdrop { background: rgb(0 0 0 / 0.6); }
 .lightbox { max-width: 100vw; max-height: 100dvh; background: transparent; }
@@ -136,17 +156,9 @@ dialog::backdrop { background: rgb(0 0 0 / 0.6); }
 
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
-  /* The home page settles into place once, from the top down. */
-  .rise { animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
-  .rise-2 { animation-delay: 0.08s; }
-  .rise-3 { animation-delay: 0.16s; }
-  .rise-4 { animation-delay: 0.24s; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
-}
-@keyframes rise {
-  from { opacity: 0; transform: translateY(14px); }
 }
 @media print {
   header nav, .copy-code, .no-print { display: none !important; }

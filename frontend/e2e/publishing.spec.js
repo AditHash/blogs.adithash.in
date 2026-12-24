@@ -100,7 +100,7 @@ test("an article from first draft to archive and back", async ({ page, browser }
 
   await test.step("find it on every public page", async () => {
     const title = "Context engineering for AI agents";
-    for (const path of ["/", "/posts", "/tags/ai-agents", "/search?q=recall", "/feed.xml"]) {
+    for (const path of ["/posts", "/tags/ai-agents", "/search?q=recall", "/feed.xml"]) {
       expect((await read(path)).text, path).toContain(title);
     }
     const sitemap = (await read("/sitemap.xml")).text;
@@ -128,7 +128,7 @@ test("an article from first draft to archive and back", async ({ page, browser }
 
   await test.step("publish the update everywhere at the same URL", async () => {
     await publish(page);
-    for (const path of [url, "/", "/feed.xml", "/tags/rust"]) expect((await read(path)).text, path).toContain("A new title");
+    for (const path of [url, "/posts", "/feed.xml", "/tags/rust"]) expect((await read(path)).text, path).toContain("A new title");
     expect((await read("/tags/python")).status).toBe(404);
     // The images are no longer used by the live version.
     expect((await read(image)).status).toBe(404);
@@ -145,10 +145,10 @@ test("an article from first draft to archive and back", async ({ page, browser }
     expect((await read(image)).status).toBe(200);
   });
 
-  await test.step("feature it on the homepage", async () => {
-    await page.getByRole("button", { name: "Feature on homepage" }).click();
-    await expect(page.getByText("This article is featured on the homepage.")).toBeVisible();
-    await visitor.goto("/");
+  await test.step("feature it on the Articles page", async () => {
+    await page.getByRole("button", { name: "Feature on Articles page" }).click();
+    await expect(page.getByText("This article is featured on the Articles page.")).toBeVisible();
+    await visitor.goto("/posts");
     await expect(visitor.getByRole("region", { name: "Featured article" })).toContainText("Context engineering");
   });
 

@@ -272,8 +272,8 @@ export default function Editor({ post: initialPost }) {
               {post.live_url && <a href={`/posts/${post.slug}`} target="_blank" className="button">View article</a>}
               {post.first_published_at && !archived && <button type="button" onClick={() => setOpen("history")} className="button">Published versions</button>}
               {post.live_url && (
-                <button type="button" onClick={() => act(post.featured ? "unfeature" : "feature", post.featured ? "This article is no longer featured." : "This article is featured on the homepage.")} className="button">
-                  {post.featured ? "Stop featuring" : "Feature on homepage"}
+                <button type="button" onClick={() => act(post.featured ? "unfeature" : "feature", post.featured ? "This article is no longer featured." : "This article is featured on the Articles page.")} className="button">
+                  {post.featured ? "Stop featuring" : "Feature on Articles page"}
                 </button>
               )}
               <button type="button" onClick={download} className="button">Download Markdown</button>

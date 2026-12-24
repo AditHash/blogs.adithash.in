@@ -34,7 +34,7 @@ export default function SiteShell({ children }) {
           </nav>
         </div>
       </header>
-      <main id="content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-5 py-12 outline-none sm:px-8 sm:py-20">
+      <main id="content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-5 py-12 outline-none has-[[data-full-bleed]]:max-w-none has-[[data-full-bleed]]:p-0 sm:px-8 sm:py-20">
         {children}
       </main>
       <footer className="border-t border-border">

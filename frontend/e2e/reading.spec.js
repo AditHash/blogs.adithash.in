@@ -32,8 +32,8 @@ test("prepare two published articles", async ({ browser }) => {
   await page.getByLabel("Cover description").fill("Reader, API and database");
   await expectSaved(page);
   await publish(page);
-  await page.getByRole("button", { name: "Feature on homepage" }).click();
-  await expect(page.getByText("featured on the homepage")).toBeVisible();
+  await page.getByRole("button", { name: "Feature on Articles page" }).click();
+  await expect(page.getByText("featured on the Articles page")).toBeVisible();
   if (SHOTS) {
     const id = page.url().split("/").at(-2);
     for (const [colorScheme, width, height] of [["light", 1440, 900], ["dark", 1440, 900], ["light", 390, 844]]) {
@@ -112,6 +112,17 @@ test.describe("a visitor", () => {
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/article-end.png` });
     await page.getByRole("link", { name: "Back to top" }).click();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
+  test("the homepage links to topics and leaves articles to their own page", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("main")).not.toContainText("Reading experience");
+    await page.getByRole("navigation", { name: "Topics and links" }).getByRole("link", { name: "Python" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL("/tags/python");
+    await page.goto("/");
+    await page.getByRole("link", { name: "Read articles" }).click();
+    await expect(page.getByRole("region", { name: "Featured article" })).toContainText("Reading experience");
   });
 
   test("only items with a checkbox lose their bullet", async ({ page }) => {
