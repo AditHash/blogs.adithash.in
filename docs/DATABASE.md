@@ -50,19 +50,36 @@ Keep the owner's connection out of the API project. Only the person running migr
 
 ## Backup
 
-Neon can restore recent history, but only for a limited time. Take your own copy before each migration and after publishing something you would not want to lose.
+A full backup is the database and the images, taken together. Nothing makes one automatically yet, so take one:
+
+- before each migration
+- after publishing or changing an article
+
+Keep the last three. Backups contain private drafts and images, so encrypt them and store them away from this computer, in private storage that is not this repository, Vercel or Neon. Neon can also restore recent history, but only for a limited time.
+
+The database:
 
     pg_dump "$DATABASE_URL_UNPOOLED" --format=custom --no-owner --no-privileges --file=blog.dump
 
-`pg_dump` must be at least as new as the server. The URL must start with `postgresql://`. The file contains private drafts, so encrypt it and keep it outside this repository.
+`pg_dump` must be at least as new as the server. The URL must start with `postgresql://`.
 
-This does not include images. They are in the Blob store, under `media/`, and need their own copy.
+The images, straight after it. Run this in Bash, from a `backend/` folder linked to the API project, with its Blob token in the environment:
+
+    psql "$DATABASE_URL_UNPOOLED" -Atc "SELECT v.value->>'key' FROM media, jsonb_each(variants) v WHERE status = 'ready'" |
+    tr -d '\r' | while read -r key; do
+      mkdir -p "$BACKUP/$(dirname "$key")"
+      vercel blob get "$key" --access private --output "$BACKUP/$key" < /dev/null || echo "FAILED $key"
+    done
+
+Set `BACKUP` to a folder outside this repository. Every image must download without a `FAILED` line. This step has not been tried against a real Blob store yet.
 
 ## Restore
 
 Restore into a new, empty database first, never over the live one:
 
     pg_restore --no-owner --exit-on-error --dbname "$NEW_DATABASE_URL" blog.dump
+
+If the Blob store was lost too, create a new private store, connect it, and upload each file to the same path with `vercel blob put FILE --pathname KEY --access private`.
 
 Then check it:
 
