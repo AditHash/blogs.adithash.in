@@ -16,25 +16,19 @@ export const LinkedInIcon = ({ className = "", ...props }) => (
 
 // The first match wins, so a new topic such as "ai-safety" gets a fitting icon by itself.
 const TOPIC_ICONS = [
-  [/agent/, Bot, "text-violet-600 dark:text-violet-400", "#a78bfa"],
-  [/rag|retriev|search/, Search, "text-amber-600 dark:text-amber-400", "#fbbf24"],
-  [/context|memory/, Layers, "text-blue-600 dark:text-blue-400", "#60a5fa"],
-  [/llm|^ai|-ai|model|learning/, Brain, "text-pink-600 dark:text-pink-400", "#f472b6"],
-  [/backend|api|server/, Server, "text-emerald-600 dark:text-emerald-400", "#34d399"],
-  [/data|sql|postgres|vector/, Database, "text-cyan-600 dark:text-cyan-400", "#22d3ee"],
-  [/cloud|aws|deploy|docker/, Cloud, "text-sky-600 dark:text-sky-400", "#7dd3fc"],
-  [/secur|auth/, Shield, "text-red-600 dark:text-red-400", "#f87171"],
-  [/python|rust|script|code/, Code, "text-orange-600 dark:text-orange-400", "#fb923c"],
-  [/writ|blog/, PenLine, "text-teal-600 dark:text-teal-400", "#2dd4bf"],
+  [/agent/, Bot, "text-violet-600 dark:text-violet-400"],
+  [/rag|retriev|search/, Search, "text-amber-600 dark:text-amber-400"],
+  [/context|memory/, Layers, "text-blue-600 dark:text-blue-400"],
+  [/llm|^ai|-ai|model|learning/, Brain, "text-pink-600 dark:text-pink-400"],
+  [/backend|api|server/, Server, "text-emerald-600 dark:text-emerald-400"],
+  [/data|sql|postgres|vector/, Database, "text-cyan-600 dark:text-cyan-400"],
+  [/cloud|aws|deploy|docker/, Cloud, "text-sky-600 dark:text-sky-400"],
+  [/secur|auth/, Shield, "text-red-600 dark:text-red-400"],
+  [/python|rust|script|code/, Code, "text-orange-600 dark:text-orange-400"],
+  [/writ|blog/, PenLine, "text-teal-600 dark:text-teal-400"],
 ];
 
-/** `color` suits a small icon on the page background. `fill` is bright enough for black text. */
-export function topicStyle(slug) {
-  const [, Icon, color, fill] = TOPIC_ICONS.find(([pattern]) => pattern.test(slug)) ?? [null, Hash, "text-indigo-600 dark:text-indigo-400", "#818cf8"];
-  return { Icon, color, fill };
-}
-
 export function TopicIcon({ slug, size = 15 }) {
-  const { Icon, color } = topicStyle(slug);
+  const [, Icon, color] = TOPIC_ICONS.find(([pattern]) => pattern.test(slug)) ?? [null, Hash, "text-indigo-600 dark:text-indigo-400"];
   return <Icon size={size} aria-hidden="true" className={`shrink-0 ${color}`} />;
 }
