@@ -1,18 +1,13 @@
-"use client";
+import { TIME_ZONE } from "@/lib/format";
 
-import { useSyncExternalStore } from "react";
-
-const never = () => () => {};
-
-/** Shown in the author's own time zone, which the server does not know. */
+/** A date and time on the author's clock. */
 export default function LocalTime({ iso }) {
-  const inBrowser = useSyncExternalStore(never, () => true, () => false);
   const text = new Date(iso).toLocaleString("en-GB", {
     day: "numeric",
     month: "short",
     hour: "2-digit",
     minute: "2-digit",
-    timeZone: inBrowser ? undefined : "UTC",
+    timeZone: TIME_ZONE,
   });
   return <time dateTime={iso}>{text}</time>;
 }
