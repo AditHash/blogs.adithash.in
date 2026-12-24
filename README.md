@@ -1,6 +1,6 @@
-# blogs.adithash.in
+# BlogDrop
 
-Aditya Dey's technical blog, with a private dashboard for writing and publishing. Publishing needs no commit, build or deployment.
+Aditya Dey's technical blog at [blogs.adithash.in](https://blogs.adithash.in), with a private dashboard for writing and publishing. Publishing needs no commit, build or deployment.
 
 | Folder | What it is |
 | --- | --- |

@@ -5,7 +5,7 @@ import { SITE } from "@/lib/site";
 
 export const metadata = {
   metadataBase: new URL(SITE.url),
-  title: { default: SITE.title, template: `%s | ${SITE.author}` },
+  title: { default: SITE.title, template: `%s | ${SITE.title}` },
   description: SITE.description,
   authors: [{ name: SITE.author, url: SITE.portfolio }],
   icons: { icon: "/logo.jpg" },
