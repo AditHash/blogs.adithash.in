@@ -86,8 +86,9 @@ button:not(:disabled), summary { cursor: pointer; }
 .prose ol { list-style: decimal; padding-left: 1.4rem; }
 .prose li + li, .prose li > :is(ul, ol) { margin-top: 0.4rem; }
 .prose li::marker { color: var(--secondary); }
-.prose .contains-task-list { list-style: none; padding-left: 0; }
-.prose .contains-task-list input { margin-right: 0.5rem; accent-color: var(--foreground); }
+/* A checkbox takes the place of its own bullet, and other items keep theirs. */
+.prose .task-list-item { list-style: none; }
+.prose .task-list-item input { width: 0.9rem; margin: 0 0.5rem 0 -1.4rem; accent-color: var(--foreground); }
 .prose blockquote { border-left: 2px solid var(--foreground); padding-left: 1.25rem; color: var(--secondary); }
 .prose blockquote > * + * { margin-top: 1rem; }
 .prose img { max-width: 100%; height: auto; border-radius: 4px; }

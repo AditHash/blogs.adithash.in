@@ -114,6 +114,13 @@ test.describe("a visitor", () => {
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   });
 
+  test("only items with a checkbox lose their bullet", async ({ page }) => {
+    await page.goto(ARTICLE);
+    const bullet = (text) => page.locator(".prose li", { hasText: text }).last().evaluate((item) => getComputedStyle(item).listStyleType);
+    expect(await bullet("Keep instructions short")).toBe("disc");
+    expect(await bullet("Measure recall")).toBe("none");
+  });
+
   test("the article is complete without JavaScript", async ({ browser }) => {
     const page = await (await browser.newContext({ ...asVisitor, javaScriptEnabled: false, viewport: { width: 390, height: 844 } })).newPage();
     await page.goto(ARTICLE);
