@@ -3,7 +3,6 @@ import { ArrowRight, Star, Zap } from "lucide-react";
 import { Avatar } from "@/components/author";
 import PostList, { Cover, PostMeta, PostTags } from "@/components/post-list";
 import { getPosts } from "@/lib/api";
-import { SITE } from "@/lib/site";
 
 // The homepage introduces the blog. The full list, search and topics are on /posts.
 const MORE_ON_HOME = 3;
@@ -24,7 +23,7 @@ export default async function Home() {
   return (
     <>
       <section className="max-w-4xl">
-        <h1 className="rise text-4xl leading-[1.05] sm:text-6xl lg:text-7xl">{SITE.tagline}</h1>
+        <h1 className="rise text-4xl leading-[1.05] sm:text-6xl lg:text-7xl">Welcome to my blog</h1>
         <div className="rise rise-2 mt-6 flex max-w-2xl items-start gap-4">
           <Avatar size={48} className="mt-1" />
           <p className="text-lg leading-relaxed text-secondary sm:text-xl">
