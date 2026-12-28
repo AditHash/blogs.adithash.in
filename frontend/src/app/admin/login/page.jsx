@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { GitHubIcon } from "@/components/icons";
 import { fetchAsVisitor } from "@/lib/session";
 import { SITE } from "@/lib/site";
 
@@ -28,7 +29,7 @@ export default async function LoginPage({ searchParams }) {
         <p role="alert" className="mt-6 border-l-2 border-danger py-1 pl-4 text-danger">{problem}</p>
       )}
       {/* A plain link: this address belongs to the API and leads to GitHub. */}
-      <a href="/api/v1/auth/github" className="button button-primary mt-8 min-h-12">Continue with GitHub</a>
+      <a href="/api/v1/auth/github" className="button button-primary mt-8 min-h-12"><GitHubIcon size={18} /> Continue with GitHub</a>
       <Link href="/" className="link mt-8 w-fit text-sm text-secondary">Back to the blog</Link>
     </main>
   );
